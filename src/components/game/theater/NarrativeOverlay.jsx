@@ -4,7 +4,7 @@ import './narrative.css';
 import { usePresentationMotion } from '@/components/ui/usePresentationMotion';
 
 export default function NarrativeOverlay({ title, text, lang, active = true, busy = false, error = '', onComplete,
-  onCancel = null, onHome = null, onSettings = null, onSwitchMode = null, restoreFocusSelector = '' }) {
+  onCancel = null, onHome = null, onSettings = null, restoreFocusSelector = '' }) {
   const zh = lang !== 'en';
   const titleId = useId();
   const textId = useId();
@@ -67,10 +67,9 @@ export default function NarrativeOverlay({ title, text, lang, active = true, bus
         <button type="button" onClick={onComplete} disabled={busy}>{zh ? '跳过' : 'Skip'}</button>
         {onCancel && <button type="button" onClick={onCancel} disabled={busy}>{zh ? '返回主页' : 'Back home'}</button>}
       </div>
-      {(onHome || onSettings || onSwitchMode) && <nav aria-label={zh ? '剧情呈现控制' : 'Narrative presentation controls'}>
+      {(onHome || onSettings) && <nav aria-label={zh ? '剧情呈现控制' : 'Narrative presentation controls'}>
         {onHome && <button type="button" onClick={onHome}>{zh ? '主页 / 暂停' : 'Home / Suspend'}</button>}
         {onSettings && <button type="button" onClick={onSettings}>{zh ? '设置' : 'Settings'}</button>}
-        {onSwitchMode && <button type="button" onClick={onSwitchMode}>{zh ? '切换文字模式' : 'Switch to text'}</button>}
       </nav>}
     </footer>
   </dialog>;

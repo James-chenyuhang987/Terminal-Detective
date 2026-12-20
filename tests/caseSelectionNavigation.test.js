@@ -51,7 +51,7 @@ function makeRun(caseData = originalCase, overrides = {}) {
 
 // Execute the real callbacks with state setters and a cloud slot, so a missing
 // settlement actually prevents the next start instead of returning a free run.
-function appHarness({ activeRun = makeRun(), selectedCase = originalCase, saved = savedTeam, mode = 'terminal', response, resume, abandon, readOnly = false } = {}) {
+function appHarness({ activeRun = makeRun(), selectedCase = originalCase, saved = savedTeam, mode = 'theater', response, resume, abandon, readOnly = false } = {}) {
   const state = {
     screen: 'HOME', selected: selectedCase, run: activeRun, activeRun, cloudRun: activeRun,
     preferred: null, strategy: activeRun?.team_config || null, calls: [], busy: false,
@@ -74,7 +74,8 @@ function appHarness({ activeRun = makeRun(), selectedCase = originalCase, saved 
     setAbandonRunBusy: value => { state.busy = value; bindings.abandonRunBusy = value; },
     setAbandonRunError: value => { state.error = value; },
     setLobbyReturnScreen: () => {}, setCaseSelectReturnScreen: () => {}, setLobbyPreviewRun: () => {},
-    setEntryNarrative: value => { state.narrative = value; }, setNarrativeError: () => {},
+    setEntryNarrative: value => { state.narrative = value; bindings.entryNarrative = value; }, setNarrativeError: value => { state.narrativeError = value; }, setNarrativeBusy: () => {},
+    entryNarrative: null,
     getSelectedCoreAgentIds: () => ['NEXUS-01'], getActiveSupportAgentId: () => null,
     buildTeamConfig: config => ({ team: config.core_agent_ids }),
     loadInvestigationTerminal: async () => { state.loads.push('GAME'); },
@@ -120,7 +121,7 @@ function appHarness({ activeRun = makeRun(), selectedCase = originalCase, saved 
     },
   };
   const call = (name, ...args) => handler(page, name, bindings)(...args);
-  for (const name of ['requireConfirmed', 'resumeCloudRun', 'handleCaseSelect', 'requestCaseSelect', 'openCasesWithSavedTeam', 'openLobbyForCase']) {
+  for (const name of ['requireConfirmed', 'resumeCloudRun', 'handleCaseSelect', 'requestCaseSelect', 'completeEntryNarrative', 'openCasesWithSavedTeam', 'openLobbyForCase']) {
     bindings[name] = (...args) => call(name, ...args);
   }
   return { state, bindings, call };
@@ -135,7 +136,14 @@ function selectionHarness(app) {
     setStartingId: value => { state.starting = value; }, setSelected: value => { state.selected = value; },
     setError: value => { state.error = value; },
     setRunBlocked: value => { state.blocked = value; bindings.runBlocked = value; },
-    onSelect: caseData => app.call('requestCaseSelect', caseData), onAbandonRun: () => app.call('abandonActiveRun'),
+    onSelect: async caseData => {
+      const pending = app.call('requestCaseSelect', caseData);
+      if (app.state.narrative?.kind === 'briefing') {
+        await app.call('completeEntryNarrative');
+        if (app.state.narrativeError) return { error: 'active_run_exists' };
+      }
+      return pending;
+    }, onAbandonRun: () => app.call('abandonActiveRun'),
   };
   return { state, call: (name, ...args) => handler(selection, name, bindings)(...args) };
 }
@@ -206,7 +214,7 @@ test('choosing another story requires abandon and confirmed settlement before en
   assert.equal(app.state.activeRun, null);
   assert.equal(app.state.preferred, targetCase.case_id, 'Keep the requested case after releasing the old paid slot.');
   assert.equal(archive.state.blocked, false);
-  await archive.call('handleStart', targetCase);
+  await app.call('handleCaseSelect', targetCase);
   assert.equal(app.state.screen, 'GAME');
   assert.strictEqual(app.state.selected, targetCase);
   assert.equal(app.state.run.case_id, targetCase.case_id);

@@ -201,7 +201,7 @@
 .td-theater-unavailable h2 { font-size: 26px; }
 .td-theater-unavailable small { color: var(--ice); }
 
-/* Public object scanner. Keep shared text mode styles intact. */
+/* Public object scanner. Keep shared investigation panel styles intact. */
 .td-story-theater .td-field-desk { color: var(--paper); padding: 0; min-width: 0; font-size: 13px; }
 .td-story-theater .td-field-desk :is(button, .td-field-followed, .td-field-contacts, .td-field-notice, .td-field-inquiry, .td-field-preliminary, .td-observation-features, .td-field-contact-grid article) {
   border-color: var(--rule); background: #0d222e; border-radius: 0;

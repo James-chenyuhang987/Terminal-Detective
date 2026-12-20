@@ -36,7 +36,6 @@ import { sanitizeReportDraft } from '@/game/reportDraft';
 import { readLinkDraft, writeLinkDraft } from '@/game/runWorkspace';
 import { buildInvestigationEvidence } from '@/game/investigationEvidence';
 import EvidenceBoard from '@/components/game/EvidenceBoard';
-import GlitchOverlay from '@/components/game/GlitchOverlay';
 import BSoD from '@/components/game/BSoD';
 import AgentSynergyFX from '@/components/game/AgentSynergyFX';
 import DecisionLog from '@/components/game/DecisionLog';
@@ -108,8 +107,11 @@ export default function InvestigationTerminal({ agentStrategy, authoritativeRun 
     commandInFlightRef.token = null;
     return () => { view.active = false; };
   }, [runClient]);
-  const { settings, setSetting } = useSettings();
-  const theaterMode = settings.storyMode === 'theater';
+  const { settings } = useSettings();
+  // Story presentation is intentionally fixed to the 3D theater. Legacy
+  // saves may still carry a terminal value, but settings normalization maps
+  // it to theater before this component renders.
+  const theaterMode = true;
   const { spatialRef: theaterSpatialRef, status: spatialDraftStatus } = useTheaterSpatial({
     ownerUid: account?.id, runId: authoritativeRun?.id,
     caseId: selectedCase?.case_id || authoritativeRun?.case_id, narrativeBriefed,
@@ -1500,7 +1502,6 @@ export default function InvestigationTerminal({ agentStrategy, authoritativeRun 
     active={presentationActive}
     theaterMode={theaterMode}
     onHome={onOpenHome || (() => setShowSettings(true))}
-    onSwitch={() => setSetting('storyMode', theaterMode ? 'terminal' : 'theater')}
     onSettings={() => setShowSettings(value => !value)}
   />;
   const progressiveGuide = investigationV2 && settings.investigationTutorialEnabled !== false && <ProgressiveInvestigationGuide
@@ -1553,9 +1554,7 @@ export default function InvestigationTerminal({ agentStrategy, authoritativeRun 
         onComplete={() => dispatchNarrative({ type: 'complete', runId: gameState.run_id, id: activeNarrative.id })}
         restoreFocusSelector=".td-run-presentation-controls button"
         onHome={onOpenHome} onSettings={() => setShowSettings(true)}
-        onSwitchMode={() => setSetting('storyMode', 'terminal')}
       />}
-      {!theaterMode && <GlitchOverlay intensity={gameState.confusion_score} type={gameState.confusion_score > 75 ? 'red' : 'default'} />}
       {showBSoD && (
         <BSoD agentId={agentStrategy?.agent_id || 'AXIOM'} onDismiss={() => void handleRunIntent({ type: 'recover' })} />
       )}
@@ -1794,7 +1793,6 @@ export default function InvestigationTerminal({ agentStrategy, authoritativeRun 
           onCommand={() => { if (selectedNPC) handleNPCDialogueClose(); setShowCommandConsole(true); }}
           onGuide={() => setShowOnboarding(true)}
           onEnd={() => void handleRunIntent({ type: 'abandon' })}
-          onTextMode={() => setSetting('storyMode', 'terminal')}
         />}
 
         {/* Left: Terminal */}

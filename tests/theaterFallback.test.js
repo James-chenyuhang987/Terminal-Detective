@@ -42,7 +42,7 @@ test('Canvas fallback is inert native content, even though fiber mounts it on wo
     const element = evaluate(fallback, { React, zh });
     assert.equal(element.type, 'p');
     const rendered = renderToStaticMarkup(React.createElement('canvas', null, element));
-    assert.ok(rendered.includes(zh ? '文字模式' : 'text mode'));
+    assert.ok(rendered.includes(zh ? '刷新页面' : 'Refresh the page'));
     assert.ok(rendered.startsWith('<canvas><p>'));
   }
 });

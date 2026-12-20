@@ -270,7 +270,7 @@ export default function SettingsDrawer({ onClose }) {
         <div aria-busy={saving} style={{ flex: 1, overflowY: 'auto', padding: '4px max(16px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) 16px', pointerEvents: saving ? 'none' : 'auto', opacity: saving ? .68 : 1 }}>
           <SectionTitle skin={skin}>{tx.general}</SectionTitle>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <StoryModeControl value={settings.storyMode} onChange={value => change('storyMode', value)}
+            <StoryModeControl value={settings.storyMode}
               light={settings.panelLight} disabled={saving} />
             <SegmentRow skin={skin} label={tx.language} desc={tx.languageDesc}
               value={lang}

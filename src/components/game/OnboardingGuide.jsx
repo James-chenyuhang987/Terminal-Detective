@@ -219,7 +219,7 @@ export default function OnboardingGuide({ onClose, accentColor = '#709f9a', inve
           <h2 id="td-onboarding-title">{c.t}</h2>
         </div>
 
-        <p id="td-onboarding-description" className="td-onboarding-description">{investigationVersion === 2 && i === 0 && !theaterMode ? (zh ? '文字模式与 3D 模式共用同一调查进度。打开现场调查台，选择当前区域的物件；区域通道可免费往返。' : 'Text and 3D modes share investigation progress. Open the field desk to select objects in your current area and travel through available routes for free.') : c.d}</p>
+        <p id="td-onboarding-description" className="td-onboarding-description">{c.d}</p>
         {c.hint && <p className="td-onboarding-hint"><Icon name="help" size={14} style={{ color: 'var(--onboarding-accent)' }} />{c.hint}</p>}
         {step.abilityDemo && (
           <div className="td-onboarding-ability-demo" aria-label={zh ? '机制示例' : 'Mechanic example'}>

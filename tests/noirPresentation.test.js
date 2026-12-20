@@ -95,6 +95,7 @@ test('landing restores the original flowing gold title without sliced text or lo
       const motion = { usePresentationMotion: () => ({ reducedMotion, foreground, motionEnabled: !reducedMotion && foreground }) };
       const { default: Landing } = load('components/game/GameLanding.jsx', {
         react, '@/lib/lang.jsx': language, '@/components/ui/Icon': icons,
+        '@/components/game/LandingDetectiveModel.jsx': { default: () => null },
         '@/components/ui/SlicedTitle': load('components/ui/SlicedTitle.jsx', { react, './usePresentationMotion.js': motion }),
         '@/components/ui/usePresentationMotion': motion,
         '@/components/ui/ScreenTabs.jsx': load('components/ui/ScreenTabs.jsx', { react }),

@@ -116,7 +116,7 @@ test('new save intent also prevents silently resuming an older save of the same 
   const freshSameCase = makeRun('same-story-new-save');
   const app = harness({ response: async () => ({ profile: {}, active_run: freshSameCase, run: freshSameCase }) });
   await app.call('openCasesWithSavedTeam');
-  const result = await app.call('requestCaseSelect', ALL_CASES[0]);
+  const result = await app.call('handleCaseSelect', ALL_CASES[0]);
   assert.equal(result.error, null);
   assert.equal(app.state.calls[0].type, 'start_case');
   assert.equal(app.state.calls[0].args.new_save, true);

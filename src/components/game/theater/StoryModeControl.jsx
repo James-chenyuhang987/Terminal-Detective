@@ -1,18 +1,13 @@
-import React, { useId } from 'react';
+import React from 'react';
 import { useLang } from '@/lib/lang.jsx';
-import { normalizeStoryMode, STORY_MODES } from '@/game/storyMode';
+import { normalizeStoryMode } from '@/game/storyMode';
 
-export default function StoryModeControl({ value, onChange, disabled = false, light = false }) {
+export default function StoryModeControl({ value = 'theater', disabled = false, light = false }) {
   const { lang } = useLang();
-  const name = useId();
-  const selected = normalizeStoryMode(value);
   const accent = light ? '#0b6d8a' : '#a5c8c0';
   const text = light ? '#122033' : '#e6dfcf';
   const detail = light ? '#40576c' : '#a7b8cb';
-  const labels = {
-    theater: lang === 'zh' ? '3D侦探剧情模式' : '3D Detective Story',
-    terminal: lang === 'zh' ? '终端文字剧情模式' : 'Terminal Text Story',
-  };
+  const selected = normalizeStoryMode(value);
 
   return (
     <fieldset className="td-story-mode-control" disabled={disabled} style={{
@@ -23,27 +18,20 @@ export default function StoryModeControl({ value, onChange, disabled = false, li
       <legend style={{ padding: '0 6px', color: accent, fontSize: '.75rem', fontWeight: 800 }}>
         {lang === 'zh' ? '剧情呈现模式' : 'Story presentation'}
       </legend>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 140px), 1fr))', gap: 8 }}>
-        {STORY_MODES.map(mode => (
-          <label key={mode} style={{
-            minWidth: 0, display: 'flex', alignItems: 'flex-start', gap: 7, padding: '12px 8px', borderRadius: 8,
-            border: `1px solid ${selected === mode ? accent : `${accent}40`}`,
-            background: selected === mode ? `${accent}18` : 'transparent',
-            cursor: disabled ? 'wait' : 'pointer', opacity: disabled ? .6 : 1,
-          }}>
-            <input type="radio" name={name} value={mode} checked={selected === mode}
-              onChange={() => onChange(mode)} style={{ marginTop: 3, flexShrink: 0, accentColor: accent }} />
-            <span style={{ minWidth: 0, fontSize: '.7rem', lineHeight: 1.6, overflowWrap: 'anywhere' }}>
-              <strong>{labels[mode]}</strong>
-              <span style={{ display: 'block', color: detail, fontSize: '.6rem' }}>{mode === 'theater' ? 'THEATER · 3D' : 'TERMINAL · TEXT'}</span>
-            </span>
-          </label>
-        ))}
+      <div role="status" aria-live="polite" data-mode={selected} style={{
+        minWidth: 0, display: 'flex', alignItems: 'flex-start', gap: 9, padding: '12px 10px', borderRadius: 8,
+        border: `1px solid ${accent}`, background: `${accent}18`, opacity: disabled ? .6 : 1,
+      }}>
+        <span aria-hidden="true" style={{ color: accent, fontSize: '1rem', lineHeight: 1 }}>◈</span>
+        <span style={{ minWidth: 0, fontSize: '.7rem', lineHeight: 1.6, overflowWrap: 'anywhere' }}>
+          <strong>{lang === 'zh' ? '3D侦探剧情模式' : '3D Detective Story'}</strong>
+          <span style={{ display: 'block', color: detail, fontSize: '.6rem' }}>THEATER · 3D</span>
+        </span>
       </div>
       <p style={{ margin: '10px 0 0', color: detail, fontSize: '.65rem', lineHeight: 1.7 }}>
         {lang === 'zh'
-          ? '同一案件、同一进度，仅改变呈现方式。切换不消耗体力或货币，不重开案件；与行动 3D 过场开关独立。'
-          : 'Same case and progress, different presentation. Switching costs no energy or currency and never restarts a case. Separate from 3D action replays.'}
+          ? '当前版本统一使用 3D 现场叙事。旧版本设置会自动迁移为 3D，不影响案件进度。'
+          : 'This version uses the 3D scene presentation. Legacy settings migrate automatically and keep your case progress.'}
       </p>
     </fieldset>
   );

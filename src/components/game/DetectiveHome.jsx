@@ -315,7 +315,7 @@ export default function DetectiveHome({ onEnterLobby, onOpenCases, onSelectCase,
           </div>}
           summary={<>
             <div className="td-home-summary-emblem" aria-hidden="true"><Icon name="detective" size={54} /></div>
-            <strong>{settings.storyMode === 'terminal' ? (lang === 'zh' ? '终端模式' : 'TERMINAL MODE') : (lang === 'zh' ? '剧场模式' : 'THEATER MODE')}</strong>
+            <strong>{lang === 'zh' ? '3D剧场模式' : '3D THEATER MODE'}</strong>
             <p>{suspendedCase
               ? (lang === 'en' ? (suspendedCase.en?.title || suspendedCase.subtitle || suspendedCase.title) : suspendedCase.title)
               : (named ? (lang === 'zh' ? '调查终端待命 · 随时出发' : 'INVESTIGATION TERMINAL · READY') : (lang === 'zh' ? '设定代号，建立侦探档案' : 'SET YOUR CODENAME TO BEGIN'))}</p>
@@ -324,7 +324,7 @@ export default function DetectiveHome({ onEnterLobby, onOpenCases, onSelectCase,
           className="td-home-center" contentClassName="td-home-panel-stack td-home-overview-stack">
 
           <div style={{ width: '100%', maxWidth: 600 }}>
-            <StoryModeControl value={settings.storyMode} onChange={value => updateSetting('storyMode', value)} />
+            <StoryModeControl value={settings.storyMode} />
           </div>
           {suspendedCase && (
             <section aria-label={lang === 'zh' ? '进行中的调查' : 'Investigation in progress'} style={{

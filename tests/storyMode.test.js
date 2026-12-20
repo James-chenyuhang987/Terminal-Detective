@@ -54,19 +54,19 @@ function readStored(raw, throws = false) {
   })();
 }
 
-test('story mode validates exact values and defaults legacy or corrupt preferences to terminal', () => {
-  assert.deepEqual(STORY_MODES, ['theater', 'terminal']);
-  assert.equal(DEFAULT_SETTINGS.storyMode, 'terminal');
+test('story mode exposes only 3D theater and migrates every legacy preference', () => {
+  assert.deepEqual(STORY_MODES, ['theater']);
+  assert.equal(DEFAULT_SETTINGS.storyMode, 'theater');
   for (const mode of STORY_MODES) assert.equal(normalizeStoryMode(mode), mode);
-  for (const value of [undefined, null, '', '3d', 'THEATER', ' theater ', true, 0, [], {}, ['theater']]) {
-    assert.equal(normalizeStoryMode(value), 'terminal');
-    assert.equal(readStored(JSON.stringify({ storyMode: value })).storyMode, 'terminal');
+  for (const value of [undefined, null, '', '3d', 'THEATER', ' theater ', 'terminal', true, 0, [], {}, ['theater']]) {
+    assert.equal(normalizeStoryMode(value), 'theater');
+    assert.equal(readStored(JSON.stringify({ storyMode: value })).storyMode, 'theater');
   }
   for (const raw of [null, '', '{', 'null', '[]', 'false', '3', '"theater"']) {
     assert.deepEqual(readStored(raw), DEFAULT_SETTINGS);
   }
   assert.deepEqual(readStored(null, true), DEFAULT_SETTINGS);
-  assert.equal(readStored('{"sfxEnabled":false}').storyMode, 'terminal');
+  assert.equal(readStored('{"sfxEnabled":false}').storyMode, 'theater');
   assert.equal(readStored('{"sfxEnabled":false}').sfxEnabled, false);
   assert.equal(readStored('{"storyMode":"theater"}').storyMode, 'theater');
 });
@@ -89,7 +89,7 @@ test('setting updates, including imports, validate story mode and persist withou
   assert.equal(current.cinematicQuality, 'low');
   setSetting('storyMode', 'invalid-import');
   persist();
-  assert.equal(current.storyMode, 'terminal');
+  assert.equal(current.storyMode, 'theater');
   assert.match(settings.text, /updateSetting: setSetting/);
   assert.doesNotMatch(settings.text, /useProfile|mutate\(|startCase\(|settle\(/);
 });
@@ -198,32 +198,31 @@ test('failed confirmation retains the chooser with feedback and permits retry', 
   assert.equal(state.screen, 'REGISTRATION');
 });
 
-test('the bilingual chooser uses a native modal, named radio fields, confirmation, live feedback and cancel', () => {
+test('the bilingual chooser confirms the single 3D story presentation with live feedback and cancel', () => {
   assert.match(chooser.text, /<dialog[\s\S]*aria-modal="true"/);
   assert.match(chooser.text, /aria-labelledby=\{titleId\} aria-describedby=\{descriptionId\}/);
   assert.match(chooser.text, /dialog\?\.showModal\(\)/);
   assert.match(chooser.text, /dialog\?\.close\(\)/);
   assert.match(chooser.text, /previousFocus\.focus\(\)/);
   assert.match(chooser.text, /onCancel=\{event => \{ event\.preventDefault\(\); onCancel\(\); \}\}/);
-  assert.match(chooser.text, /if \(!busy\) onConfirm\(choice\)/);
+  assert.match(chooser.text, /if \(!busy\) onConfirm\('theater'\)/);
   assert.match(chooser.text, /取消 \/ 返回/);
   assert.match(chooser.text, /Cancel \/ Back/);
   assert.match(chooser.text, /role="alert"/);
   assert.match(chooser.text, /role="status" aria-live="polite"/);
   assert.match(control.text, /<fieldset[\s\S]*<legend/);
-  assert.match(control.text, /type="radio" name=\{name\} value=\{mode\} checked=\{selected === mode\}/);
-  for (const label of ['3D侦探剧情模式', '终端文字剧情模式', '3D Detective Story', 'Terminal Text Story']) {
-    assert.ok(control.text.includes(label));
-  }
-  assert.match(home.text, /<StoryModeControl value=\{settings.storyMode\} onChange=\{value => updateSetting\('storyMode', value\)\}/);
-  assert.match(drawer.text, /<StoryModeControl value=\{settings.storyMode\} onChange=\{value => change\('storyMode', value\)\}/);
+  assert.match(control.text, /role="status" aria-live="polite"/);
+  assert.ok(control.text.includes('3D侦探剧情模式'));
+  assert.ok(control.text.includes('3D Detective Story'));
+  assert.doesNotMatch(control.text, /终端文字剧情模式|Terminal Text Story|type="radio"/);
+  assert.match(home.text, /<StoryModeControl value=\{settings.storyMode\} \/>/);
+  assert.match(drawer.text, /<StoryModeControl value=\{settings.storyMode\}/);
   assert.match(drawer.text, /change\('cinematicsEnabled', v\)/);
 });
 
-test('settings reserve run-toolbar safe-area space and long mode labels reflow on narrow screens', () => {
+test('settings reserve run-toolbar safe-area space and expose one fixed story presentation', () => {
   assert.match(drawer.text, /calc\(76px \+ env\(safe-area-inset-top, 0px\)\)/);
   assert.match(drawer.text, /justifyContent: 'space-between', flexShrink: 0/);
-  assert.match(control.text, /repeat\(auto-fit, minmax\(min\(100%, 140px\), 1fr\)\)/);
   assert.match(control.text, /minWidth: 0, display: 'flex'/);
   assert.match(control.text, /overflowWrap: 'anywhere'/);
 });

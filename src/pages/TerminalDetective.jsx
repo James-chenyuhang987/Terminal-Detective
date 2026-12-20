@@ -315,7 +315,6 @@ export default function TerminalDetective() {
     if (briefingRequestRef.current || caseStartRef.current) return Promise.resolve({ error: 'busy' });
     briefedRunRef.current = false;
     entryReturnScreenRef.current = screen;
-    if (settings.storyMode !== 'theater') return handleCaseSelect(caseData);
     setNarrativeError('');
     setEntryNarrative({ kind: 'briefing', caseData });
     return new Promise(resolve => {
@@ -587,7 +586,7 @@ export default function TerminalDetective() {
         onEnterLobby={openLobbyForCase}
         onOpenCases={openCasesWithSavedTeam}
         onSelectCase={openCaseSelection}
-        onStartInvestigation={multiSaveEnabled || settings.storyMode === 'theater' ? handleHomeStartInvestigation : null}
+        onStartInvestigation={handleHomeStartInvestigation}
         onOpenSaves={openSaveLibrary}
         multiSaveAvailable={multiSaveEnabled}
         onRegister={() => setScreen('REGISTRATION')}
@@ -675,7 +674,7 @@ export default function TerminalDetective() {
         onComplete={completeEntryNarrative} onCancel={cancelEntryNarrative}
       />}
       {showModeChooser && (
-        <StoryModeChooser initialMode={settings.storyMode} onConfirm={handleConfirmMode}
+        <StoryModeChooser onConfirm={handleConfirmMode}
           onCancel={handleCancelMode} busy={startBusy} error={startError} />
       )}
     </>

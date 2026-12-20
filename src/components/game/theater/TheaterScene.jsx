@@ -55,7 +55,7 @@ function LoadingProgress({ zh, preparing }) {
   return <div role="status" aria-live="polite" style={{ position: 'absolute', inset: 0, display: 'grid', placeContent: 'center', gap: 10, textAlign: 'center', background: '#07131ce8', color: '#d6f9ff', zIndex: 2, pointerEvents: 'none' }}>
     <strong>{zh ? '正在加载现场与角色' : 'Loading the room and characters'}</strong>
     <span>{active ? `${Math.round(progress)}%` : (zh ? '正在读取场景清单…' : 'Reading scene manifest…')}</span>
-    <span>{zh ? '可随时切换文字模式，调查进度不会丢失。' : 'Text mode is always available; your investigation is safe.'}</span>
+    <span>{zh ? '调查进度会自动保存。' : 'Investigation progress is saved automatically.'}</span>
   </div>;
 }
 
@@ -70,9 +70,9 @@ function useTheaterManifest(onFailure) {
     (async () => {
       try {
         const response = await fetch(`${ASSET_ROOT}manifest.json`, { signal: abort.signal, credentials: 'same-origin' });
-        if (!response.ok) throw new Error(`Theater manifest could not load (HTTP ${response.status}). Continue in text mode.`);
+        if (!response.ok) throw new Error(`Theater manifest could not load (HTTP ${response.status}).`);
         const text = await response.text();
-        if (text.length > 256000) throw new Error('Theater manifest exceeds the supported size. Continue in text mode.');
+        if (text.length > 256000) throw new Error('Theater manifest exceeds the supported size.');
         const manifest = validateTheaterManifest(JSON.parse(text));
         if (mounted) setResult({ manifest, error: null });
       } catch (cause) {
@@ -299,7 +299,7 @@ function RendererLifecycle({ live, input, suspended }) {
       event.preventDefault();
       input.current.windowActive = false;
       input.current.clear?.();
-      live.current.onFailure?.(new Error('The 3D graphics context was lost. Continue the same investigation in text mode.'));
+      live.current.onFailure?.(new Error('The 3D graphics context was lost.'));
     };
     const wake = () => invalidate();
     canvas.addEventListener('webglcontextlost', lost);
@@ -826,7 +826,7 @@ export default function TheaterScene({ caseData, zoneId, investigation = null, s
 
   // Fiber always mounts native canvas fallback content, including on working WebGL devices.
   return <div ref={viewport} data-theater-dpr={settings.dpr} data-theater-shadows={String(settings.shadows)} tabIndex={0} role="group" aria-label={zh ? '3D 侦探现场。WASD 或方向键移动，C 切换勘查步。按住 R 或双击同一个 WASD 键并按住即可疾跑。拖动调整视角，E 交互。关闭面板后可直接继续移动。' : '3D detective scene. Move with WASD or arrows. C toggles survey walk. To sprint, hold R or double-tap a WASD key and hold the second press. Drag to orbit. E interacts. Movement resumes after closing panels.'} style={{ position: 'relative', width: '100%', height: '100%', minHeight: 320, touchAction: 'none', outlineOffset: -3 }}>
-    {manifest && <Canvas frameloop="demand" dpr={[1, settings.dpr]} shadows={settings.shadows} gl={{ antialias: settings.antialias, alpha: false, powerPreference: 'low-power' }} camera={{ position: [0, 3.2, 6], fov: 52, near: 0.06, far: 70 }} aria-label={zh ? '以第三人称探索案件现场' : 'Explore the case scene in third person'} fallback={<p>{zh ? '三维案件现场画面。可使用现场调查台核验物件，或切换文字模式探索。' : '3D case scene. Use the field desk to verify objects, or explore in text mode.'}</p>}>
+    {manifest && <Canvas frameloop="demand" dpr={[1, settings.dpr]} shadows={settings.shadows} gl={{ antialias: settings.antialias, alpha: false, powerPreference: 'low-power' }} camera={{ position: [0, 3.2, 6], fov: 52, near: 0.06, far: 70 }} aria-label={zh ? '以第三人称探索案件现场' : 'Explore the case scene in third person'} fallback={<p>{zh ? '三维案件现场画面暂不可用，请刷新页面后重试。' : '3D case scene is temporarily unavailable. Refresh the page and try again.'}</p>}>
       <RendererLifecycle live={live} input={input} suspended={suspended} />
       <AdaptiveQuality sampler={sampler} live={live} input={input} viewport={viewport} onTierChange={setAutoTier} />
       <TheaterAssetErrorBoundary assetUrls={assetUrls} clear={useGLTF.clear} onFailure={onFailure}>

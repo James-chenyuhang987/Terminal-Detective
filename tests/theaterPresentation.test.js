@@ -98,9 +98,9 @@ test('modal, busy, hidden-route and background pause rejects all scene intents',
 test('theater is a lazy presentation child of the single authoritative investigation owner', () => {
   assert.doesNotMatch(owner, /createInitialGameState\(/);
   assert.equal((owner.match(/setGameState\(run.state\)/g) || []).length, 1);
+  assert.match(owner, /const theaterMode = true/);
   assert.match(owner, /theaterMode && <TheaterPresentation/);
-  assert.match(owner, /onSwitch=\{\(\) => setSetting\('storyMode', theaterMode \? 'terminal' : 'theater'\)\}/);
-  assert.match(owner, /onTextMode=\{\(\) => setSetting\('storyMode', 'terminal'\)\}/);
+  assert.doesNotMatch(owner, /setSetting\('storyMode'/);
   assert.match(presentation, /lazy\(\(\) => import\('\.\/TheaterScene'\)\)/);
   assert.doesNotMatch(presentation, /from ['"](?:three|@react-three)|setGameState|startCase|applySettlementResult|resolveNextZone|fetch\(/);
   assert.match(presentation, /const intent = resolveTheaterInteraction\(target, caseData.npcs, movementPaused\)/);
@@ -138,7 +138,8 @@ test('a suspended decision retains component state and cannot auto-resolve while
 });
 
 test('shared tools, reports, and notebook have accessible scene-independent controls and safe failure paths', () => {
-  for (const control of ['onExecute', 'onTalk', 'onOpenTools', 'onReport', 'onCommand', 'onGuide', 'onEnd', 'onTextMode']) assert.ok(presentation.includes(control));
+  for (const control of ['onExecute', 'onTalk', 'onOpenTools', 'onReport', 'onCommand', 'onGuide', 'onEnd']) assert.ok(presentation.includes(control));
+  assert.doesNotMatch(presentation, /onTextMode|文字模式|text mode/);
   assert.match(presentation, /class TheaterErrorBoundary/);
   assert.match(presentation, /SceneUnavailable/);
   assert.match(presentation, /onPointerCancel/);

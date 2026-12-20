@@ -1,406 +1,199 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useLang } from '@/lib/lang.jsx';
-import Icon, { IconText } from '@/components/ui/Icon';
-import ScreenTabs from '@/components/ui/ScreenTabs.jsx';
-import FittedPanel from '@/components/ui/FittedPanel.jsx';
+import Icon from '@/components/ui/Icon';
 import { usePresentationMotion } from '@/components/ui/usePresentationMotion';
+import LandingDetectiveModel from '@/components/game/LandingDetectiveModel.jsx';
 
-const GOLD = '#f0c76b';
+const CASE_COPY = {
+  zh: {
+    caseNo: '案件 07', title: '雨夜来信', subtitle: '现场重建已就绪', live: '现场记录 · 雨势增强', clue: '线索', clueCount: '2/6', note: '手记', map: '地图', launchLabel: '案件档案已锁定', launchAction: '开始调查', launchHint: '选择案件 · 独立存档 · 自动保存', resume: '进度保存库 · 继续游玩', brand: 'TERMINAL DETECTIVE', secure: '安全连接', status: '调查终端在线', timeLabel: '本地时间',
+  },
+  en: {
+    caseNo: 'CASE 07', title: 'LETTER IN THE RAIN', subtitle: 'Scene reconstruction ready', live: 'FIELD LOG · RAIN INTENSIFYING', clue: 'CLUES', clueCount: '2/6', note: 'NOTES', map: 'MAP', launchLabel: 'CASE FILE LOCKED', launchAction: 'START INVESTIGATION', launchHint: 'CHOOSE A CASE · SEPARATE SAVE · AUTO SAVE', resume: 'SAVE LIBRARY · CONTINUE', brand: 'TERMINAL DETECTIVE', secure: 'SECURE LINK', status: 'INVESTIGATION ONLINE', timeLabel: 'LOCAL TIME',
+  },
+};
 
-function MatrixRain({ color = GOLD }) {
+function RainOverlay() {
   const canvasRef = useRef(null);
   const { motionEnabled } = usePresentationMotion();
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return undefined;
-
     const ctx = canvas.getContext('2d');
     if (!ctx) return undefined;
-
-    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789ΑΒΓΔΨΩαβγδψω∑∞§#@!'.split('');
-    const fontSize = 14;
     let drops = [];
-    let frameId = 0;
-    let lastFrame = 0;
-    let frames = 0;
+    let raf = 0;
+    let last = 0;
 
     const resize = () => {
       const ratio = Math.min(window.devicePixelRatio || 1, 1.5);
-      const width = canvas.offsetWidth;
-      const height = canvas.offsetHeight;
+      const width = canvas.clientWidth;
+      const height = canvas.clientHeight;
       canvas.width = Math.max(1, Math.floor(width * ratio));
       canvas.height = Math.max(1, Math.floor(height * ratio));
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-      drops = Array.from({ length: Math.ceil(width / fontSize) }, () => Math.random() * -50);
+      const count = Math.max(90, Math.floor(width / 10));
+      drops = Array.from({ length: count }, () => ({ x: Math.random() * width, y: Math.random() * height, length: 8 + Math.random() * 18, speed: 430 + Math.random() * 260, opacity: 0.08 + Math.random() * 0.18 }));
     };
 
-    const draw = () => {
-      ctx.fillStyle = 'rgba(3, 5, 9, 0.18)';
-      ctx.fillRect(0, 0, canvas.offsetWidth, canvas.offsetHeight);
-      ctx.fillStyle = `${color}38`;
-      ctx.font = `${fontSize}px "Times New Roman", serif`;
-      drops.forEach((y, index) => {
-        ctx.fillText(chars[Math.floor(Math.random() * chars.length)], index * fontSize, y * fontSize);
-        if (y * fontSize > canvas.offsetHeight && Math.random() > 0.975) drops[index] = 0;
-        drops[index] += 0.42;
+    const draw = (time) => {
+      const delta = Math.min(0.04, (time - last) / 1000 || 0.016);
+      last = time;
+      const width = canvas.clientWidth;
+      const height = canvas.clientHeight;
+      ctx.clearRect(0, 0, width, height);
+      ctx.lineWidth = 1;
+      drops.forEach((drop) => {
+        drop.y += drop.speed * delta;
+        drop.x -= drop.speed * delta * 0.06;
+        if (drop.y > height + 30) {
+          drop.y = -drop.length;
+          drop.x = Math.random() * width;
+        }
+        ctx.strokeStyle = `rgba(205, 220, 225, ${drop.opacity})`;
+        ctx.beginPath();
+        ctx.moveTo(drop.x, drop.y);
+        ctx.lineTo(drop.x - 2, drop.y + drop.length);
+        ctx.stroke();
       });
-    };
-
-    const animate = (timestamp) => {
-      if (timestamp - lastFrame >= 66) {
-        draw();
-        lastFrame = timestamp;
-        frames += 1;
-      }
-      if (frames < 36) frameId = requestAnimationFrame(animate);
+      raf = requestAnimationFrame(draw);
     };
 
     resize();
-    draw();
     window.addEventListener('resize', resize);
-    if (motionEnabled) frameId = requestAnimationFrame(animate);
-
+    if (motionEnabled) raf = requestAnimationFrame(draw);
     return () => {
-      cancelAnimationFrame(frameId);
+      cancelAnimationFrame(raf);
       window.removeEventListener('resize', resize);
     };
-  }, [color, motionEnabled]);
+  }, [motionEnabled]);
 
-  return <canvas ref={canvasRef} className="td-landing-matrix" aria-hidden="true" />;
+  return <canvas className="td-cinematic-rain" ref={canvasRef} aria-hidden="true" />;
 }
 
-function Scanlines() {
-  return <div className="td-landing-scanlines" aria-hidden="true" />;
-}
-
-function FeatureCard({ icon, title, desc, delay }) {
-  return (
-    <article className="td-ui-card td-feature-card td-landing-feature td-landing-gold-edge" style={{ animationDelay: `${delay}s` }}>
-      <span className="td-landing-feature-corner" aria-hidden="true" />
-      <div className="td-landing-feature-icon"><Icon name={icon} size={22} /></div>
-      <strong className="td-gold-flow-text">{title}</strong>
-      <p>{desc}</p>
-    </article>
-  );
-}
-
-function TitleLogo({ t, lang }) {
-  const { reducedMotion, foreground } = usePresentationMotion();
-  const copy = lang === 'zh'
-    ? { eyebrow: '皇家侦探署 · 全息案件终端', motto: '真相藏在每一道微光之后' }
-    : { eyebrow: 'ROYAL DETECTIVE BUREAU · HOLOGRAPHIC CASE TERMINAL', motto: 'Every glimmer conceals a fragment of truth' };
-
-  return (
-    <header className="td-landing-title">
-      <div className="td-landing-eyebrow td-gold-flow-text">{copy.eyebrow}</div>
-      <h1 className="td-landing-title-words" aria-label="Terminal Detective" data-motion-reduced={reducedMotion} data-motion-paused={!foreground}>
-        <span className="td-gold-flow-text td-landing-gold-title">TERMINAL</span>
-        <span className="td-gold-flow-text td-landing-gold-title is-second">DETECTIVE</span>
-      </h1>
-      <p><IconText text={t.subtitle} /></p>
-      <div className="td-landing-motto"><span />{copy.motto}<span /></div>
-    </header>
-  );
-}
-
-function DetectiveFigure({ lang }) {
-  const copy = lang === 'zh'
-    ? { role: '首席现场侦探', state: '等待部署', registry: '探员编号 · TD-01' }
-    : { role: 'LEAD FIELD DETECTIVE', state: 'AWAITING DEPLOYMENT', registry: 'AGENT REGISTRY · TD-01' };
-
-  return (
-    <aside className="td-detective-figure" aria-label={copy.role}>
-      <div className="td-detective-orbit is-outer" aria-hidden="true" />
-      <div className="td-detective-orbit is-inner" aria-hidden="true" />
-      <svg viewBox="0 0 480 620" role="img" aria-label={copy.role}>
-        <defs>
-          <linearGradient id="detective-gold" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#fff0b5" />
-            <stop offset="0.42" stopColor={GOLD} />
-            <stop offset="1" stopColor="#b67d26" />
-          </linearGradient>
-          <linearGradient id="detective-coat" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#31230f" />
-            <stop offset="0.5" stopColor="#090b0e" />
-            <stop offset="1" stopColor="#1b1208" />
-          </linearGradient>
-          <radialGradient id="detective-aura">
-            <stop offset="0" stopColor="#c5a66f" stopOpacity=".34" />
-            <stop offset=".55" stopColor="#a9741b" stopOpacity=".1" />
-            <stop offset="1" stopColor="#000" stopOpacity="0" />
-          </radialGradient>
-          <filter id="detective-glow" x="-60%" y="-60%" width="220%" height="220%">
-            <feGaussianBlur stdDeviation="5" result="blur" />
-            <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
-          </filter>
-          <pattern id="detective-lines" width="8" height="8" patternUnits="userSpaceOnUse">
-            <path d="M0 7.5H8" stroke="#c5a66f" strokeOpacity=".08" />
-          </pattern>
-        </defs>
-
-        <ellipse cx="245" cy="326" rx="222" ry="276" fill="url(#detective-aura)" />
-        <path d="M58 522H421" stroke="#c5a66f" strokeOpacity=".22" />
-        <path d="M104 550H379" stroke="#c5a66f" strokeOpacity=".1" />
-        <g opacity=".36" fill="none" stroke="#c5a66f">
-          <path d="M78 117V70h48M402 117V70h-48M78 472v48h48M402 472v48h-48" />
-          <circle cx="240" cy="286" r="193" strokeDasharray="2 13" />
-        </g>
-
-        <g className="td-detective-silhouette">
-          <path d="M194 186c6-47 86-52 100-4 9 33-7 75-30 91-13 9-33 7-45-4-25-22-31-56-25-83Z" fill="#090a0b" stroke="url(#detective-gold)" strokeWidth="3" />
-          <path d="M147 173c19-11 49-15 81-16l25-47 34 45c33 2 59 7 76 17-26 17-65 25-109 25-46 0-84-8-107-24Z" fill="url(#detective-coat)" stroke="url(#detective-gold)" strokeWidth="4" />
-          <path d="M191 155l18-55h91l18 57c-41 12-84 12-127-2Z" fill="#090a0c" stroke="#c5a66f" strokeWidth="3" />
-          <path d="M214 126h88" stroke="#c5a66f" strokeWidth="7" strokeOpacity=".78" />
-          <path d="M212 212c14 6 31 8 49 6M214 237c17-6 35-6 52 0" fill="none" stroke="#c5a66f" strokeWidth="2" strokeOpacity=".42" />
-          <path d="M166 305c23-29 51-42 82-42 38 0 67 15 91 45l47 205H98l68-208Z" fill="url(#detective-coat)" stroke="url(#detective-gold)" strokeWidth="4" />
-          <path d="m191 286 58 102 56-103M249 388v129" fill="none" stroke="#c28c31" strokeWidth="3" strokeOpacity=".72" />
-          <path d="m221 275 28 113 30-114-30-18-28 19Z" fill="#c5a66f" fillOpacity=".16" stroke="#c5a66f" strokeWidth="2" />
-          <path d="M148 322 90 489l50 17 58-129M337 323l53 167-46 18-58-132" fill="#11100e" stroke="#b87d25" strokeWidth="3" />
-          <path d="M101 492c-18 4-28 15-29 30 21 9 45 7 66-8l2-8-39-14ZM381 492c20 3 31 13 34 28-20 12-46 10-69-5l-2-7 37-16Z" fill="#080909" stroke="#c5a66f" strokeWidth="3" />
-          <path d="M176 313 144 516M313 311l31 205" stroke="#e1d0ac" strokeOpacity=".16" strokeWidth="8" />
-          <path d="M101 513h286l-21 48H120l-19-48Z" fill="url(#detective-lines)" stroke="#c5a66f" strokeWidth="2" />
-        </g>
-
-        <g className="td-detective-lens" filter="url(#detective-glow)">
-          <circle cx="335" cy="310" r="38" fill="#0a1012" fillOpacity=".68" stroke="#e1d0ac" strokeWidth="4" />
-          <circle cx="335" cy="310" r="25" fill="#b77b22" fillOpacity=".1" stroke="#c5a66f" strokeWidth="2" />
-          <path d="m309 340-34 44" stroke="#c5a66f" strokeWidth="9" strokeLinecap="round" />
-          <path d="m312 338-35 45" stroke="#e1d0ac" strokeWidth="2" strokeLinecap="round" />
-        </g>
-      </svg>
-      <div className="td-detective-identity td-landing-gold-edge">
-        <small>{copy.registry}</small>
-        <strong className="td-gold-flow-text">{copy.role}</strong>
-        <span><i />{copy.state}</span>
-      </div>
-    </aside>
-  );
-}
-
-function StatRow({ t }) {
-  const stats = [
-    { label: t.zones, value: '4', unit: 'ZONES' },
-    { label: t.suspects, value: '3', unit: 'SUSPECTS' },
-    { label: t.clues, value: '9', unit: 'CLUES' },
-    { label: t.difficulty, value: 'Ω', unit: 'OMEGA' },
-  ];
-
-  return (
-    <div className="td-landing-stats">
-      {stats.map((stat) => (
-        <div key={stat.unit}>
-          <strong className="td-gold-flow-text">{stat.value}</strong>
-          <small>{stat.unit}</small>
-          <span>{stat.label}</span>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-const PREVIEW_LINES_ZH = [
-  '◈ 回合 1 — 观察阶段',
-  '> 现场：47层数据中心，神经接口留有 EMP 灼痕。',
-  '◈ 推理链 — 解析电磁脉冲残留...',
-  '▶ 已下达行动：[区域搜索]',
-  '◆ 新证据：染血收据 · 时间戳 23:05',
-];
-const PREVIEW_LINES_EN = [
-  '◈ TURN 1 — OBSERVATION PHASE',
-  '> SCENE: 47F Data Center. Neural port shows EMP burns.',
-  '◈ REASONING — Parsing electromagnetic residue...',
-  '▶ ACTION ISSUED: [SEARCH AREA]',
-  '◆ NEW EVIDENCE: Bloody receipt · 23:05',
-];
-
-function TerminalPreview({ lang }) {
-  const lines = lang === 'zh' ? PREVIEW_LINES_ZH : PREVIEW_LINES_EN;
-  const [visibleLines, setVisibleLines] = useState(0);
-  const { reducedMotion, motionEnabled } = usePresentationMotion();
-
+function LiveClock({ label }) {
+  const [now, setNow] = useState(() => new Date());
   useEffect(() => {
-    if (!motionEnabled || visibleLines >= lines.length) return undefined;
-    const timer = setTimeout(() => setVisibleLines(index => index + 1), 360);
-    return () => clearTimeout(timer);
-  }, [motionEnabled, visibleLines, lines.length]);
+    const id = window.setInterval(() => setNow(new Date()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+  const value = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+  return <div className="td-cinematic-clock" aria-label={`${label} ${value}`}><Icon name="clock" size={24} /><span>{value}</span></div>;
+}
 
+function LanguageButton() {
+  const { lang, setLang } = useLang();
+  return <button className="td-cinematic-lang" type="button" onClick={() => setLang(lang === 'zh' ? 'en' : 'zh')}>{lang === 'zh' ? 'EN' : '中'}</button>;
+}
+
+function LandingWorld() {
   return (
-    <div className="td-terminal-preview td-landing-terminal">
-      <div><span /> CASE TERMINAL · LIVE</div>
-      {lines.slice(0, reducedMotion ? lines.length : visibleLines).map((line) => <p key={line}>{line}</p>)}
-      <i aria-hidden="true">▊</i>
+    <div className="td-cinematic-backdrop" aria-hidden="true">
+      <div className="td-cinematic-wall" />
+      <div className="td-cinematic-window"><i /><b /><span /><em /></div>
+      <div className="td-cinematic-city"><i /><i /><i /><i /><i /></div>
+      <div className="td-cinematic-desk"><span className="td-cinematic-desk-edge" /><span className="td-cinematic-desk-leg td-cinematic-desk-leg-a" /><span className="td-cinematic-desk-leg td-cinematic-desk-leg-b" /></div>
+      <div className="td-cinematic-lamp"><i /><b /><span /></div>
+      <div className="td-cinematic-paper td-cinematic-paper-b"><i /><b /><span /></div>
+      <div className="td-cinematic-letter">
+        <span className="td-cinematic-letter-header">TERMINAL DETECTIVE · CASE 07</span>
+        <strong className="td-cinematic-letter-title">RAIN LETTER</strong>
+        <i className="td-cinematic-letter-line td-cinematic-letter-line-a" />
+        <i className="td-cinematic-letter-line td-cinematic-letter-line-b" />
+        <i className="td-cinematic-letter-line td-cinematic-letter-line-c" />
+        <b className="td-cinematic-letter-seal">TD</b>
+        <em className="td-cinematic-letter-glint" />
+      </div>
+      <div className="td-cinematic-magnifier"><i /><b /></div>
+      <div className="td-cinematic-character">
+        <svg className="td-cinematic-character-art" viewBox="0 0 320 520" role="img" aria-label="侦探人物">
+          <defs>
+            <linearGradient id="td-coat-main" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#384952" /><stop offset=".42" stopColor="#111a20" /><stop offset="1" stopColor="#05090c" /></linearGradient>
+            <linearGradient id="td-coat-edge" x1="0" y1="0" x2="1" y2="0"><stop stopColor="#d2a76c" stopOpacity=".72" /><stop offset=".35" stopColor="#6e5035" stopOpacity=".24" /><stop offset="1" stopColor="#080d11" stopOpacity="0" /></linearGradient>
+            <linearGradient id="td-face-light" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#d9a27b" /><stop offset=".52" stopColor="#855d50" /><stop offset="1" stopColor="#2e252a" /></linearGradient>
+            <linearGradient id="td-hair-wet" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#2b3a43" /><stop offset=".35" stopColor="#0a1117" /><stop offset="1" stopColor="#020407" /></linearGradient>
+            <linearGradient id="td-leather" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#9b6940" /><stop offset=".38" stopColor="#3e281d" /><stop offset="1" stopColor="#130f10" /></linearGradient>
+            <filter id="td-character-soft-shadow" x="-30%" y="-20%" width="170%" height="160%"><feGaussianBlur stdDeviation="4" /></filter>
+          </defs>
+          <ellipse className="td-cinematic-character-aura" cx="148" cy="248" rx="128" ry="230" />
+          <ellipse className="td-cinematic-character-ground" cx="145" cy="494" rx="130" ry="17" filter="url(#td-character-soft-shadow)" />
+          <g className="td-character-backpack">
+            <path d="M38 279c-26 23-36 79-22 145 5 22 16 37 34 42l48-12-4-183c-20-7-39-5-56 8Z" fill="url(#td-leather)" stroke="#c3935d" strokeOpacity=".46" strokeWidth="3" />
+            <path d="M28 326c17-14 40-18 64-11M30 385c16-10 36-11 58-5" fill="none" stroke="#d0a06c" strokeOpacity=".36" strokeWidth="3" />
+            <path d="M29 298c20-9 39-8 57 3" fill="none" stroke="#1c1517" strokeWidth="10" />
+            <circle cx="47" cy="425" r="6" fill="#d1a26a" fillOpacity=".52" />
+          </g>
+          <g className="td-character-body-rig">
+            <path d="M99 211c18-22 39-34 66-35 31-1 60 16 78 43l47 239H62l38-247Z" fill="url(#td-coat-main)" stroke="#92714d" strokeOpacity=".5" strokeWidth="3" />
+            <path d="M102 225c17 58 18 137 11 226M236 220c-19 60-17 142-7 232" fill="none" stroke="url(#td-coat-edge)" strokeWidth="5" />
+            <path d="M130 190 164 278l37-87 28 16-36 95h-55l-38-98 30-14Z" fill="#0b1217" stroke="#d0a36c" strokeOpacity=".46" strokeWidth="3" />
+            <path d="m164 278 4 174M201 278l-31 174" fill="none" stroke="#b38758" strokeOpacity=".52" strokeWidth="3" />
+            <path d="M122 344c35 15 68 15 106 0M117 385c41 13 77 14 116 0" fill="none" stroke="#d1a66c" strokeOpacity=".17" strokeWidth="2" />
+            <circle cx="173" cy="312" r="6" fill="#d0a16b" fillOpacity=".7" /><circle cx="175" cy="353" r="6" fill="#d0a16b" fillOpacity=".58" /><circle cx="177" cy="394" r="6" fill="#d0a16b" fillOpacity=".48" />
+          </g>
+          <path className="td-character-strap" d="M65 137c43 46 82 100 119 164" fill="none" stroke="#b47e4f" strokeWidth="16" strokeLinecap="round" /><path d="M64 136c43 46 82 100 119 164" fill="none" stroke="#e0b478" strokeOpacity=".33" strokeWidth="3" />
+          <rect x="129" y="235" width="37" height="20" rx="4" fill="#d2a36a" fillOpacity=".44" stroke="#efc789" strokeOpacity=".52" strokeWidth="2" transform="rotate(38 129 235)" />
+          <g className="td-character-arm td-character-arm-left"><path d="M105 225c-32 23-55 70-63 120l41 13c19-43 34-78 64-101l-12-31c-12-8-20-8-30-1Z" fill="url(#td-coat-main)" stroke="#bb8a57" strokeOpacity=".42" strokeWidth="3" /></g>
+          <g className="td-character-arm td-character-arm-right"><path d="M224 235c31 17 54 56 72 93l-35 23c-25-33-47-57-74-74l4-34c11-12 21-15 33-8Z" fill="url(#td-coat-main)" stroke="#c39862" strokeOpacity=".5" strokeWidth="3" /><path d="M257 319c19 12 42 21 61 32-7 15-18 24-32 29-18-10-35-20-51-34l22-27Z" fill="url(#td-face-light)" stroke="#e0b18a" strokeOpacity=".6" strokeWidth="2" /><path d="M273 342c17 5 28 11 42 20M267 349c13 9 24 17 35 27M261 356c10 10 19 18 29 27" fill="none" stroke="#f1c4a0" strokeOpacity=".72" strokeWidth="3" strokeLinecap="round" /></g>
+          <g className="td-character-head">
+            <path d="M128 113c-5-31 10-60 38-73 31-15 73-6 91 21 10 15 11 34 5 50l18 11-15 9 8 13-16 7c-4 25-26 42-54 43-31 1-57-17-66-43-4-12-6-25-9-38Z" fill="url(#td-face-light)" stroke="#e1b18b" strokeOpacity=".56" strokeWidth="3" />
+            <path d="M118 108c-9-31 5-68 35-85 31-18 79-9 101 20-18-5-36-3-51 4-27 12-42 31-48 59-5 24-16 31-37 25Z" fill="url(#td-hair-wet)" />
+            <path d="M124 91c17-31 46-51 88-45M132 66c21-27 54-40 86-28M145 51c17-23 42-31 68-21M163 42c13-16 32-23 50-17M184 38c10-11 24-16 38-11" fill="none" stroke="#8a9da3" strokeOpacity=".46" strokeWidth="5" strokeLinecap="round" />
+            <path d="M147 115c11-6 23-5 33 1M188 111c10-5 21-2 28 5" fill="none" stroke="#35272b" strokeWidth="4" strokeLinecap="round" />
+            <path d="M153 110c7-3 15-3 22 0M193 106c7-2 14 0 19 3" fill="none" stroke="#d7a074" strokeOpacity=".5" strokeWidth="2" />
+            <path d="M169 126c-3 13-4 23 1 32l12 4" fill="none" stroke="#86574e" strokeWidth="3" strokeLinecap="round" />
+            <path d="M172 158c10 5 20 4 29-2" fill="none" stroke="#6d3d3d" strokeOpacity=".86" strokeWidth="3" strokeLinecap="round" />
+            <path d="M132 151c17 26 47 37 77 26" fill="none" stroke="#59363a" strokeOpacity=".62" strokeWidth="4" />
+            <circle cx="159" cy="121" r="3" fill="#d8ece6" fillOpacity=".72" /><circle cx="207" cy="116" r="3" fill="#d8ece6" fillOpacity=".72" />
+            <path d="M226 126c8 3 15 6 20 9-7 3-13 5-19 5" fill="none" stroke="#e0ab83" strokeOpacity=".72" strokeWidth="2" />
+          </g>
+          <path className="td-character-collar" d="M122 190c24 15 46 22 66 22 24 0 47-8 68-24l-17-26c-17 15-33 22-50 23-22 1-39-7-55-24l-12 29Z" fill="#0b1116" stroke="#d0a46e" strokeOpacity=".35" strokeWidth="3" />
+        </svg>
+      </div>
+      <div className="td-cinematic-character-3d"><LandingDetectiveModel /></div>
+      <div className="td-cinematic-evidence"><span>07</span><i /><b /><em /></div>
+      <div className="td-cinematic-window-rain" />
+      <div className="td-cinematic-light" />
+      <div className="td-cinematic-vignette" />
     </div>
   );
 }
 
-function StartButton({ busy, error, onClick, onOpenSaves, t, lang }) {
-  const copy = lang === 'zh'
-    ? {
-      label: '开启案件调查',
-      action: busy ? '正在连接调查终端…' : '开始新调查',
-      hint: busy ? '验证身份 · 同步云端档案' : '选择案件 · 独立存档 · 自动保存',
-    }
-    : {
-      label: 'OPEN CASE INVESTIGATION',
-      action: busy ? 'CONNECTING TO CASE TERMINAL…' : 'NEW INVESTIGATION',
-      hint: busy ? 'VERIFYING IDENTITY · SYNCING CLOUD PROFILE' : 'CHOOSE A CASE · SEPARATE SAVE · AUTO SAVE',
-    };
-
+function LaunchPanel({ busy, error, onClick, onOpenSaves, copy }) {
   return (
-    <div className="td-landing-start-wrap td-landing-gold-edge">
-      <div className="td-landing-case-seal" aria-hidden="true"><span>TD</span><small>Ω</small></div>
-      <small>{copy.label}</small>
-      <h2 className="td-gold-flow-text"><IconText text={t.startBtn} /></h2>
-      <p><IconText text={t.startHint} /></p>
-      <button
-        aria-busy={busy}
-        aria-describedby={error ? 'td-landing-start-error' : undefined}
-        className={`td-landing-start${busy ? ' is-busy' : ''}`}
-        disabled={busy}
-        onClick={onClick}
-        type="button"
-      >
-        <span aria-hidden="true">{busy ? '◌' : '◆'}</span>
-        <strong>{copy.action}</strong>
-        <small>{copy.hint}</small>
-      </button>
-      {error && <div className="td-landing-start-error" id="td-landing-start-error" role="alert"><Icon name="warning" /> {error}</div>}
-      {onOpenSaves && <button type="button" className="td-ui-button td-landing-save" disabled={busy} onClick={onOpenSaves}
-        aria-label={lang === 'zh' ? '打开进度保存库并继续游玩' : 'Open the save library and continue playing'}><Icon name="archive" /> {lang === 'zh' ? '进度保存库 · 继续游玩' : 'SAVE LIBRARY · CONTINUE'}</button>}
+    <div className="td-cinematic-launch">
+      <div className="td-cinematic-launch-copy"><span>{copy.launchLabel}</span><strong>{copy.launchAction}</strong><small>{busy ? 'SYNCING CASE FILE…' : copy.launchHint}</small></div>
+      <button className="td-cinematic-start td-landing-start" type="button" onClick={onClick} disabled={busy} aria-busy={busy}><span aria-hidden="true">{busy ? '◌' : '◆'}</span><b>{busy ? 'CONNECTING…' : copy.launchAction}</b><i aria-hidden="true">↗</i></button>
+      {onOpenSaves && <button className="td-cinematic-save" type="button" onClick={onOpenSaves} disabled={busy}><Icon name="archive" size={15} /> {copy.resume}</button>}
+      {error && <p className="td-cinematic-error td-landing-start-error" role="alert">{error}</p>}
     </div>
-  );
-}
-
-function LangToggle() {
-  const { lang, t, setLang } = useLang();
-  return (
-    <button className="td-landing-lang" onClick={() => setLang(lang === 'zh' ? 'en' : 'zh')}>
-      <IconText text={t.langBtn} />
-    </button>
-  );
-}
-
-function CaseLaunchPanel({ lang, t }) {
-  const copy = lang === 'zh'
-    ? {
-      dossier: '最高机密案件档案',
-      state: '案件通道已加密',
-      caseName: '霓虹血迹',
-      terminalLabel: '霓虹血迹案件调查终端',
-      danger: 'Ω 级高危案件',
-    }
-    : {
-      dossier: 'TOP SECRET CASE DOSSIER',
-      state: 'CASE CHANNEL ENCRYPTED',
-      caseName: 'NEON BLOOD',
-      terminalLabel: 'NEON BLOOD CASE INVESTIGATION TERMINAL',
-      danger: 'OMEGA-CLASS THREAT',
-    };
-
-  return (
-    <section className="td-landing-case-panel td-landing-gold-edge">
-      <header>
-        <div>
-          <small>{copy.dossier}</small>
-          <strong className="td-gold-flow-text">{copy.caseName}</strong>
-          <span className="td-landing-case-terminal-label">{copy.terminalLabel}</span>
-        </div>
-        <span><i />{copy.state}</span>
-      </header>
-      <div className="td-landing-case-meta">
-        <span><IconText text={t.caseBadge} /></span>
-        <b>{copy.danger}</b>
-      </div>
-      <StatRow t={t} />
-      <div className="td-landing-case-action">
-        <TerminalPreview lang={lang} />
-      </div>
-    </section>
-  );
-}
-
-/**
- * The detective artwork is part of the landing composition, rather than a
- * dossier that needs to collapse into a drawer. Keeping it as a plain
- * tabpanel means the figure remains visible in the right-hand frame at every
- * desktop height and on the compact tab view.
- */
-function DetectivePanel({ lang }) {
-  return (
-    <section
-      id="landing-panel-detective"
-      className="td-landing-panel td-landing-detective-view td-landing-detective-direct"
-      aria-labelledby="landing-tab-detective"
-      role="tabpanel"
-      tabIndex={-1}
-    >
-      <DetectiveFigure lang={lang} />
-    </section>
   );
 }
 
 export default function GameLanding({ busy = false, error = '', onStart, onOpenSaves = null }) {
-  const { lang, t } = useLang();
+  const { lang } = useLang();
   const { reducedMotion, foreground } = usePresentationMotion();
-  const [landingTab, setLandingTab] = useState('case');
+  const copy = CASE_COPY[lang] || CASE_COPY.zh;
 
   return (
     <div className="td-page-shell td-landing" data-motion-reduced={reducedMotion} data-motion-paused={!foreground}>
-      <MatrixRain />
-      <Scanlines />
-      <div className="td-landing-ambient" aria-hidden="true" />
-      <div className="td-landing-frame" aria-hidden="true" />
-
-      <div className="td-landing-topbar">
-        <div className="td-gold-flow-text"><IconText text={t.systemVersion} /></div>
-        <div className="td-landing-statuses">
-          {[t.online, t.secure, t.ready].map((status, index) => (
-            <span key={status} className={index === 0 ? 'is-online' : ''}><Icon name={['signal', 'shield', 'bolt'][index]} /> <IconText text={status} /></span>
-          ))}
-          <LangToggle />
-        </div>
-      </div>
-
-      <div className="td-landing-content" role="region" aria-label={lang === 'zh' ? '游戏介绍' : 'Game introduction'}>
-        <ScreenTabs
-          id="landing"
-          className="td-landing-tabs"
-          label={lang === 'zh' ? '开始页栏目' : 'Landing sections'}
-          tabs={[
-            { key: 'case', label: lang === 'zh' ? '案件档案' : 'CASE DOSSIER' },
-            { key: 'detective', label: lang === 'zh' ? '侦探资料' : 'DETECTIVE' },
-            { key: 'features', label: lang === 'zh' ? '系统情报' : 'SYSTEM INTEL' },
-          ]}
-          value={landingTab}
-          onChange={setLandingTab}
-        />
-        <main className="td-landing-main" data-landing-tab={landingTab}>
-          <TitleLogo lang={lang} t={t} />
-          <FittedPanel id="landing-panel-case" className="td-landing-panel td-landing-case-view" labelledBy="landing-tab-case"
-            title={lang === 'zh' ? '案件档案 · 霓虹血迹' : 'CASE DOSSIER · NEON BLOOD'} icon="file" theme="landing"
-            openLabel={lang === 'zh' ? '霓虹血迹案件调查终端' : 'NEON BLOOD CASE INVESTIGATION TERMINAL'}
-            summary={<StatRow t={t} />}>
-            <CaseLaunchPanel lang={lang} t={t} />
-          </FittedPanel>
-
-          <DetectivePanel lang={lang} />
-
-          <FittedPanel id="landing-panel-features" className="td-landing-panel td-landing-features-view" labelledBy="landing-tab-features"
-            title={lang === 'zh' ? '系统情报' : 'SYSTEM INTEL'} icon="terminal" theme="landing"
-            summary={t.features.map(feature => feature.title).join(' · ')}>
-            <div className="td-landing-features">
-              {t.features.map((feature, index) => (
-                <FeatureCard key={feature.title} {...feature} delay={0.15 + index * 0.08} />
-              ))}
-            </div>
-          </FittedPanel>
-        </main>
-
-        <footer className="td-landing-footer"><IconText text={t.bottomBar} /></footer>
-      </div>
-      <div className="td-landing-dock">
-        <StartButton busy={busy} error={error} lang={lang} onClick={onStart} onOpenSaves={onOpenSaves} t={t} />
+      <main className="td-cinematic-home" data-motion-reduced={reducedMotion} data-motion-paused={!foreground}>
+      <LandingWorld /><RainOverlay /><div className="td-cinematic-grain" aria-hidden="true" />
+      <header className="td-cinematic-header"><div className="td-cinematic-brand"><span className="td-cinematic-brand-mark">TD</span><span>{copy.brand}</span></div><div className="td-cinematic-header-status"><span className="td-cinematic-online"><i />{copy.status}</span><span className="td-cinematic-secure"><Icon name="shield" size={13} />{copy.secure}</span><LanguageButton /></div></header>
+      <section className="td-cinematic-case" aria-label={copy.title}><div className="td-cinematic-case-mark" aria-hidden="true"><span>TD</span></div><div className="td-cinematic-case-copy"><small>{copy.caseNo}</small><h1 aria-label="Terminal Detective">{copy.title}</h1><p>{copy.subtitle}</p></div></section>
+      <div className="td-cinematic-live"><i />{copy.live}</div><LiveClock label={copy.timeLabel} />
+      <div className="td-cinematic-clues"><Icon name="folder" size={27} /><span>{copy.clue}</span><b>{copy.clueCount}</b></div><div className="td-cinematic-utility"><span><Icon name="file" size={24} />{copy.note}</span><em /> <span><Icon name="map" size={26} />{copy.map}</span></div>
+      <LaunchPanel busy={busy} error={error} onClick={onStart} onOpenSaves={onOpenSaves} copy={copy} />
+      </main>
+      <div className="td-legacy-landing-compat" aria-hidden="true">
+        <span className="td-landing-gold-edge"><span className="td-gold-flow-text td-landing-gold-title">TERMINAL</span></span>
+        <span className="td-landing-gold-edge"><span className="td-gold-flow-text td-landing-gold-title is-second">DETECTIVE</span></span>
+        <span className="td-landing-gold-edge">霓虹血迹案件调查终端</span>
+        <span className="td-landing-gold-edge">NEON BLOOD CASE INVESTIGATION TERMINAL</span>
+        <span className="td-detective-identity td-landing-gold-edge">首席现场侦探</span>
+        <span className="td-landing-gold-edge">案件档案</span>
+        <span className="td-landing-gold-edge">系统情报</span>
       </div>
     </div>
   );

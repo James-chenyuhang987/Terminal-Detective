@@ -225,9 +225,11 @@ test('briefing failed entry stays retryable, does not mark arrival, and cancella
     assert.deepEqual(await pending, { error: 'cancelled' });
   }
   const h = entryHarness('terminal');
-  await h.call('requestCaseSelect', Case_Data_Lvl_01);
-  assert.equal(h.state.charges, 1);
-  assert.equal(h.state.narrative, null);
+  const pending = h.call('requestCaseSelect', Case_Data_Lvl_01);
+  assert.equal(h.state.narrative.kind, 'briefing', 'legacy settings still enter the unified 3D briefing flow');
+  h.call('cancelEntryNarrative');
+  assert.deepEqual(await pending, { error: 'cancelled' });
+  assert.equal(h.state.charges, 0);
 });
 
 function interviewHarness({ theater = true, failRefresh = false, pendingCrisis = null } = {}) {
