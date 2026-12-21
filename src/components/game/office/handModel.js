@@ -122,12 +122,14 @@ export function handModel() {
   // Wrist, carpal arch, mound of the thumb and the staggered MCP row.
   // x, radial and ulnar borders, lower and upper surfaces, occlusion
   const sections = [
-    [-32,-29,29,-24,24,.1], [-19,-28,28,-23,23,.36], [-4,-27,27,-20,21,.68],
+    [-32,-18,18,-15,15,.1], [-19,-24,24,-19,19,.36], [-4,-27,27,-20,21,.68],
     [11,-27,27,-21,20,.89], [23,-31,31,-23,19,.95], [34,-34,35,-24,19,.94],
     [46,-35,39,-24,19,1], [57,-33,42,-21,18,1], [65,-34,44,-18,17,1],
     [76,-35,44,-13,13,.97],
   ];
-  const knuckles = [73, 79, 81, 78, 66, 59];
+  // The shared web ends proximal to the next finger's first ring, even
+  // when the shorter little finger curls in towards the palm.
+  const knuckles = [73, 79, 81, 69, 57];
   const grids = sections.map(([x, left, right, bottom, top, ao], row) => {
     const grid = new Map();
     const at = (u, v) => {
@@ -136,8 +138,8 @@ export function handModel() {
       if (!grid.has(key)) {
         const t = u / 16, s = v / 4;
         const fan = MathUtils.smoothstep(x, 35, 76);
-        const column = Math.floor(u / 4);
-        const tip = lerp(knuckles[column], knuckles[column + 1], (u % 4) / 4);
+        const column = Math.min(3, Math.floor(u / 4));
+        const tip = lerp(knuckles[column], knuckles[column + 1], u / 4 - column);
         const bulge = Math.sin(t * Math.PI * 4) ** 2;
         const inset = (1 - (2 * s - 1) ** 2) * (1 - fan * .75);
         const taper = Math.pow(Math.abs(2 * t - 1), 3);
@@ -206,11 +208,15 @@ export function handModel() {
   });
   const { geometry, update } = subdivide(vertices, faces, region, detail, texels);
   const dir = new Vector3(), side = new Vector3(), dorsal = new Vector3(), centre = new Vector3();
+  const hinge = new Vector3();
   const axes = [new Vector3(), new Vector3(), new Vector3()];
   function pose(joints) {
     for (let i = 0; i < 5; i++) {
       const bones = joints[i], r = radii[i];
       for (let k = 0; k < 3; k++) axes[k].subVectors(bones[k + 1], bones[k]).normalize();
+      // The knuckles fan out, then flex in individual planes. Use the
+      // actual hinge axis for every section, even beyond a right angle.
+      if (i !== 0) hinge.crossVectors(axes[0], axes[1]).normalize();
       for (let j = 0; j < rings.length; j++) {
         const [t, width] = rings[j];
         const k = Math.min(2, Math.floor(t));
@@ -225,15 +231,17 @@ export function handModel() {
         dir.copy(axes[k]);
         const joint = Math.round(t);
         if (joint === 1 || joint === 2) {
-          dir.copy(axes[joint - 1]).lerp(axes[joint], MathUtils.smoothstep(t, joint - .3, joint + .3)).normalize();
+          // Spread rotation over the broader base of the thumb to keep
+          // the skin on the inside of the joint from folding into itself.
+          const blend = i === 0 && joint === 1 ? .5 : .3;
+          dir.copy(axes[joint - 1]).lerp(axes[joint], MathUtils.smoothstep(t, joint - blend, joint + blend)).normalize();
         }
         if (i === 0 && t < 1) {
           dir.y -= 1.6 * (1 - t);
           dir.normalize();
         }
-        // A curled finger can point straight down. Use its bend plane
-        // to keep the nail and pad from swapping sides beyond 90 degrees.
-        side.crossVectors(up, i === 0 ? dir : axes[0]).normalize();
+        if (i === 0) side.crossVectors(up, dir).normalize();
+        else side.copy(hinge);
         dorsal.crossVectors(dir, side);
         for (let s = 0; s < arc.length; s++) {
           const [u, v] = arc[s];

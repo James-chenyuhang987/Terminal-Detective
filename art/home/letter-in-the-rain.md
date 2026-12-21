@@ -22,7 +22,9 @@ Image 1 is the edit target. Recompose this exact rainy scene into a tall portrai
 
 下列两张空景与一组现场照片使用内置 imagegen 生成，原始提示词随图保存。横竖屏办公室分别用于墙面、窗户和书桌的材质。人物沿用横屏场景中的侦探形象，投射到[带骨骼的角色网格](../../src/components/game/office/detective.js)上。灯光、雨滴、灰尘、手影及终端扫描线由[场景着色器](../../src/components/game/office/room.js)绘制。信封和火漆印使用[独立的几何体和程序纹理](../../src/components/game/office/letter.js)。
 
-侦探的[左手](../../src/components/game/office/handModel.js)由程序生成，腕部、掌心、虎口和五指在同一张网格上细分。手背和指节取用横屏原画的皮肤纹理。[五指骨架](../../src/components/game/office/grasp.js)以信封左侧短边为参照。拇指压住火漆所在的一面，食指绕过翘起的纸边，从背面托住信封。捏合后，前臂带动信封[斜向抬起并转向侦探](../../src/components/game/office/pickup.js)，玩家最后从侧面看到火漆。调整指腹半径、信封厚度或捏合时机后，可运行 `node --test tests/officeScene.test.js` 检查夹持方向、接触距离、穿模和信面朝向。
+侦探的[左手](../../src/components/game/office/handModel.js)由程序生成，腕部、掌心、虎口和五指在同一张网格上细分。手背和指节取用横屏原画的皮肤纹理。[五指骨架](../../src/components/game/office/grasp.js)以信封左侧短边为参照。拇指压住火漆所在的一面，食指绕过翘起的纸边，从背面托住信封。捏合后，前臂带动信封[斜向抬起并转向侦探](../../src/components/game/office/pickup.js)，玩家最后从侧面看到火漆。
+
+食指到小指各自在一个平面内向掌心弯曲。指甲和指腹沿关节的转轴定位，避免指尖弯过直角时两面翻转。调整指节角度、指腹半径、信封厚度或捏合时机后，可运行 `node --test tests/officeScene.test.js` 检查关节弯曲方向、指甲朝向、接触距离、穿模和信面朝向。
 
 上方的横屏和竖屏原画同时用于 WebGL 2 不可用时的静态回退。开启减少动态效果时，场景停在侦探伸手的姿势，点击桌上信封可直接读信。照片按左上、右上、左下、右下的顺序展示，只描述首案公开场景，不解锁线索或变更进度。
 

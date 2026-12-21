@@ -88,9 +88,9 @@ function handShadow(scale) {
     ctx.fillRect(-1, -1, 2, 2);
     ctx.restore();
   }
-  shade(0, -15, 37, 33, .42);
-  shade(3, -19, 26, 14, .48);
-  shade(14, -14, 14, 10, .9);
+  shade(1, -25, 39, 31, .48);
+  shade(11, -20, 23, 14, .54);
+  shade(20, -14, 13, 10, .96);
   const material = new MeshBasicMaterial({
     map: new CanvasTexture(canvas), transparent: true, depthWrite: false,
   });
@@ -127,6 +127,9 @@ export function makeLetter(scale) {
     paper.color.setScalar(.64 + .31 * light + focus * .14).lerp(windowLight, motion.read);
     stamp.color.setScalar(.57 + light * .5 + focus * .42 - .55 * motion.read);
     shadow.material.opacity = motion.reach ** 4;
+    // Shift the texture instead of the plane so the shadow stays clipped
+    // at the paper edge while the thumb slides into place.
+    shadow.material.map.offset.set((20 - motion.thumbX) / 80, (-14 - motion.thumbY) / 128);
     poseLetter(group, motion);
   }
   return { group, place, addressTo };

@@ -48,6 +48,20 @@ test('the detective approaches, lowers the wrist, grips the edge and brings the 
   }
 });
 
+test('the wrist reaches forward from idle before drawing back with the letter', () => {
+  for (const portrait of [false, true]) {
+    const { draw } = office(portrait);
+    for (const start of [0, 3, 8, 16]) {
+      const idle = draw(start, 0, 0);
+      const touch = draw(start + .32 * 1.64, .32);
+      const held = draw(start + .59 * 1.64, .59);
+      assert.ok(touch.x > idle.x + 20, 'wrist started past the edge');
+      assert.ok(touch.y < idle.y, 'hand should descend to the desk');
+      assert.ok(held.x < touch.x && held.y > touch.y, 'missing draw and lift');
+    }
+  }
+});
+
 const { width, height, thickness } = PAPER;
 const paper = new Box3(
   new Vector3(-width / 2, -height / 2, -thickness / 2),
@@ -204,6 +218,60 @@ test('the five knuckles stay anchored and all 15 bones keep their length without
   }
 });
 
+test('each finger curls towards the palm and the thumb opposes the index without a reversed joint', () => {
+  const grasp = makeGrasp();
+  const anchor = new Vector2();
+  for (const scale of [1, .86]) {
+    for (let frame = 0; frame <= 200; frame++) {
+      const progress = 1 - Math.abs(frame / 100 - 1);
+      const { joints } = grasp(pickup(anchor, progress), scale, frame / 60);
+      for (const [digit, points] of joints.entries()) {
+        // In hand space the back of the hand is +Z and the little finger
+        // is on the +Y side. Unsigned angles also accept a backwards bend.
+        const axes = points.slice(1).map((point, i) => point.clone().sub(points[i]).normalize());
+        const first = new Vector3().crossVectors(axes[0], axes[1]);
+        const last = new Vector3().crossVectors(axes[1], axes[2]);
+        const where = `finger ${digit}, progress ${progress}`;
+        if (digit === 0) {
+          assert.ok(first.z > 0 && last.z > 0, 'thumb bent away from the fingers at ' + where);
+        } else {
+          assert.ok(axes[0].z <= 1e-6, 'knuckle bent backwards at ' + where);
+          assert.ok(first.y > 0 && last.y > 0, 'reversed curl at ' + where);
+          assert.ok(first.normalize().dot(last.normalize()) > .99, 'twisted tip at ' + where);
+        }
+      }
+    }
+  }
+});
+
+test('the pads hold the letter with the nails facing away from both paper surfaces', () => {
+  for (const portrait of [false, true]) {
+    const { draw, fingers, letter } = office(portrait);
+    const { attributes, userData } = fingers.geometry;
+    const nails = Array.from({ length: 5 }, () => []);
+    // Use the same nail region as the shader, so a rolled mesh is caught
+    // even if every bone and fingertip centre is in the correct place.
+    const { detail } = attributes;
+    for (let i = 0; i < detail.count; i++) {
+      if (detail.getW(i) > .93 && Math.abs(detail.getZ(i)) < .4) {
+        nails[userData.part[i] - 1].push(i);
+      }
+    }
+    const direction = new Vector3(), sample = new Vector3();
+    for (const progress of [.59, .7, .8, .9, 1, .83, .64]) {
+      draw(3 + progress * 1.64, progress);
+      const face = new Vector3(0, 0, 1).applyQuaternion(letter.quaternion);
+      for (const [digit, vertices] of nails.entries()) {
+        direction.set(0, 0, 0);
+        for (const k of vertices) direction.add(sample.fromBufferAttribute(attributes.normal, k));
+        direction.transformDirection(fingers.matrixWorld);
+        const facing = direction.dot(face);
+        assert.ok(digit === 0 ? facing > .5 : facing < -.1, `nail ${digit} turned into the paper at ${progress}`);
+      }
+    }
+  }
+});
+
 test('the wrist turns continuously and the whole hand travels with the letter after the pinch', () => {
   for (const portrait of [false, true]) {
     const { mesh, draw, fingers, letter } = office(portrait);
@@ -222,6 +290,8 @@ test('the wrist turns continuously and the whole hand travels with the letter af
       wrist.parent.getWorldPosition(forearm);
       assert.ok(MathUtils.radToDeg(axis.angleTo(hand.sub(forearm))) < 32);
       if (progress < .59) continue;
+      const palm = new Vector3(0, 0, -1).transformDirection(fingers.matrixWorld);
+      assert.ok(palm.z > 0, 'wrist rolled back over the letter during the lift');
       toLetter.copy(letter.matrixWorld).invert().multiply(fingers.matrixWorld);
       if (!held) {
         held = Array.from({ length: vertices.count }, (_, k) =>

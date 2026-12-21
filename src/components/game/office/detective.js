@@ -117,7 +117,7 @@ export function makeDetective(photo, light) {
   loft([
     [775,605,654],[803,606,677],[817,608,691],[821,612,691],
     [823,609,694],[828,612,695],[830,619,692],[831,623,687],
-  ], -78, .91, true, () => [elbow], true);
+  ], -74, 1.04, true, () => [elbow], true);
   const material = new ShaderMaterial({
     uniforms: { ...light, photo: { value: photo } },
     side: DoubleSide,
@@ -222,9 +222,12 @@ export function makeDetective(photo, light) {
     bones[head].rotation.set(.013 * breath, -.086 * glance + .08 * back,
       .07 * back + .09 * glance - .058 * lean + .045 * lift + .014 * breath);
     bones[satchel].rotation.z = -.08 * back + .048 * step + .015 * Math.sin(time * 1.55 - .6);
-    bones[arm].rotation.set(0, .08 * back - .045 * lean, -.47 * back - .11 * pause + .105 * lean + .032 * take);
-    bones[elbow].rotation.set(0, 0, .85 * back + .26 * pause * (1 - lean) - .145 * lean + .19 * lift);
-    bones[wrist].rotation.set(.22, 0, -.24 * back - .13 * pause + .034 * breath + .12 * take + .1 * lift);
+    // The desk is closer in the tall composition. Rest the elbow farther
+    // back so the wrist reaches forward to the edge in both layouts.
+    const tuck = portrait ? .34 : .215;
+    bones[arm].rotation.set(0, .08 * back - .045 * lean, -.47 * back - .11 * pause + .105 * lean + .032 * take - tuck);
+    bones[elbow].rotation.set(0, 0, .85 * back + .26 * pause * (1 - lean) - .145 * lean + .19 * lift + tuck + .19);
+    bones[wrist].rotation.set(.22, 0, -.24 * back - .13 * pause + .034 * breath + .12 * take + .1 * lift - .23);
     const pinch = grasp(action, mesh.scale.x, time);
     if (grip > 0) guideHand(pinch, action, mesh.scale.x);
     bones[wrist].getWorldPosition(palm);
