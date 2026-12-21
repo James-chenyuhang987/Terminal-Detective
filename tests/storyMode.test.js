@@ -206,8 +206,10 @@ test('the bilingual chooser confirms the single 3D story presentation with live 
   assert.match(chooser.text, /previousFocus\.focus\(\)/);
   assert.match(chooser.text, /onCancel=\{event => \{ event\.preventDefault\(\); onCancel\(\); \}\}/);
   assert.match(chooser.text, /if \(!busy\) onConfirm\('theater'\)/);
-  assert.match(chooser.text, /取消 \/ 返回/);
-  assert.match(chooser.text, /Cancel \/ Back/);
+  assert.match(chooser.text, /放回桌面/);
+  assert.match(chooser.text, /Put letter down/);
+  assert.match(chooser.text, /接受委托/);
+  assert.match(chooser.text, /Accept case/);
   assert.match(chooser.text, /role="alert"/);
   assert.match(chooser.text, /role="status" aria-live="polite"/);
   assert.match(control.text, /<fieldset[\s\S]*<legend/);

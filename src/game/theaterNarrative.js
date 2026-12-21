@@ -3,12 +3,12 @@ import { localizeCase } from './caseData.js';
 
 const WORLD = {
   zh: {
-    title: '序章 · 尚未写下的记录',
-    text: '夜色降下，城市并没有安静。霓虹沿着玻璃流动，终端在窗后亮起，每一条讯息都像在抢先讲述自己的版本。\n\n你的工作不是相信最响亮的声音。你与探员们走进记录的空白，把口供、时间和留下的痕迹放在一起，允许疑问存在，直到证据足够。\n\n桌上的案卷还没有打开。先选择要接手的调查，再决定从哪里开始倾听。',
+    title: '灯下开卷',
+    text: '你把信纸摊在灯下。窗外，整座城的霓虹都淌在雨里。\n\n刚入行那年，老探长给了你一本手记。扉页上只有一句话。\n\n「每个人都记得那一夜。试着问问他们，钟响了几次。」\n\n你翻开新的一页，给每份口供都留了一栏空白，等现场的证据来填。今晚，从哪一卷查起？',
   },
   en: {
-    title: 'Prologue · The unwritten record',
-    text: 'Night settles, but the city does not quiet down. Neon runs along the glass. Terminals glow behind windows, each message racing to tell its own version of events.\n\nYour work is not to believe the loudest voice. With your investigators, you enter the gaps in the record, bringing statements, times and traces together. Questions may remain questions until the evidence is enough.\n\nThe files on your desk are still closed. Choose the investigation you will take, then decide where to begin listening.',
+    title: 'By Lamplight',
+    text: 'You spread the letter beneath the lamp. Outside, the city’s neon runs in the rain.\n\nOn your first day, the old inspector gave you a notebook. Inside the cover, a single line.\n\n“Everyone remembers that night. Ask them how many times the clock struck.”\n\nYou turn the page and leave a blank column beside each statement. The evidence will fill it in. Which file will you open tonight?',
   },
 };
 

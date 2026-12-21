@@ -4,7 +4,7 @@ import './narrative.css';
 import { usePresentationMotion } from '@/components/ui/usePresentationMotion';
 
 export default function NarrativeOverlay({ title, text, lang, active = true, busy = false, error = '', onComplete,
-  onCancel = null, onHome = null, onSettings = null, restoreFocusSelector = '' }) {
+  onCancel = null, onHome = null, onSettings = null, restoreFocusSelector = '', inOffice = false }) {
   const zh = lang !== 'en';
   const titleId = useId();
   const textId = useId();
@@ -46,11 +46,11 @@ export default function NarrativeOverlay({ title, text, lang, active = true, bus
     };
   }, [active, restoreFocusSelector]);
 
-  return <dialog ref={dialogRef} className="td-narrative" aria-modal="true" aria-labelledby={titleId} aria-describedby={textId}
+  return <dialog ref={dialogRef} className="td-narrative" data-office={inOffice} aria-modal="true" aria-labelledby={titleId} aria-describedby={textId}
     data-text-paused={!active || !foreground || busy} data-text-instant={instant}
     onCancel={event => { event.preventDefault(); if (!busy) (onCancel || onComplete)(); }}
     onKeyDown={event => event.stopPropagation()} onKeyUp={event => event.stopPropagation()}>
-    <header><small aria-hidden="true">{zh ? '◈ 终端侦探 / 叙事档案' : '◈ TERMINAL DETECTIVE / NARRATIVE ARCHIVE'}</small><h2 id={titleId}>
+    <header><small aria-hidden="true">{zh ? '◈ 终端神探 / 叙事档案' : '◈ TERMINAL DETECTIVE / NARRATIVE ARCHIVE'}</small><h2 id={titleId}>
       <NarrativeText text={title} lang={lang} variant="title" paused={!active || !foreground || busy} instant={instant} />
       <span className="td-narrative-sr">{title}</span>
     </h2></header>

@@ -6,18 +6,17 @@ import { buildCaseMatchReadout } from '../src/game/casePresets.js';
 import { buildTacticalRehearsal } from '../src/game/tacticalRehearsal.js';
 
 const source = path => readFileSync(new URL(path, import.meta.url), 'utf8');
-const landing = source('../src/components/game/GameLanding.jsx');
+const dossier = source('../src/components/game/LandingDossier.jsx');
 const home = source('../src/components/game/DetectiveHome.jsx');
 const portal = source('../src/components/game/home/HomePortal.jsx');
 const modules = source('../src/components/game/home/HomeModules.jsx');
 const rehearsalPanel = source('../src/components/game/TacticalRehearsalPanel.jsx');
 const lobby = source('../src/components/game/HolographicLobby.jsx');
 
-test('landing copy keeps the terminal label bilingual and the detective identity inline', () => {
-  assert.match(landing, /霓虹血迹案件调查终端/);
-  assert.match(landing, /NEON BLOOD CASE INVESTIGATION TERMINAL/);
-  assert.match(landing, /className="td-detective-identity(?:\s|\")/);
-  assert.doesNotMatch(landing, /展开完整内容/);
+test('the prologue uses public first-case notes and map geometry without loading saves or hidden clues', () => {
+  assert.match(dossier, /localizeCase\(Case_Data_Lvl_01, lang\)/);
+  for (const field of ['scene.description', 'zone_layout', 'zone_connections']) assert.ok(dossier.includes('file.' + field));
+  assert.doesNotMatch(dossier, /clue_dictionary|hidden_clues|useProfile|loadProfile/);
 });
 
 test('home dossier action opens the case archive and tactical desk enters the lobby', () => {

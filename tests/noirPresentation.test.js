@@ -86,70 +86,147 @@ test('localized case archive footer matches the rendered current or changed cata
   }
 });
 
-test('landing restores the original flowing gold title without sliced text or losing motion preferences', () => {
+test('the office renders localized, accessible controls and honors motion settings', () => {
   for (const lang of ['zh', 'en']) {
     const language = load('lib/lang.jsx', { react }, {
       localStorage: { getItem: () => lang },
     });
     for (const [reducedMotion, foreground] of [[false, true], [true, true], [false, false]]) {
-      const motion = { usePresentationMotion: () => ({ reducedMotion, foreground, motionEnabled: !reducedMotion && foreground }) };
+      const motionEnabled = !reducedMotion && foreground;
       const { default: Landing } = load('components/game/GameLanding.jsx', {
-        react, '@/lib/lang.jsx': language, '@/components/ui/Icon': icons,
-        '@/components/game/LandingDetectiveModel.jsx': { default: () => null },
-        '@/components/ui/SlicedTitle': load('components/ui/SlicedTitle.jsx', { react, './usePresentationMotion.js': motion }),
-        '@/components/ui/usePresentationMotion': motion,
-        '@/components/ui/ScreenTabs.jsx': load('components/ui/ScreenTabs.jsx', { react }),
-        '@/components/ui/FittedPanel.jsx': load('components/ui/FittedPanel.jsx', {
-          react: { ...react, useLayoutEffect: React.useEffect },
-          'react-dom': { createPortal: () => assert.fail('No portal during server rendering') },
-          '@/components/game/home/HomeDrawer': { default: () => null },
-          '@/lib/lang.jsx': language, '@/components/ui/Icon.jsx': icons,
-        }),
+        react, '@/lib/lang.jsx': language, '@/components/ui/Icon': icons, './gameLanding.css': {},
+        './office/OfficeStage.jsx': { default: ({ play }) => React.createElement('canvas', { 'data-play': String(play) }) },
+        '@/components/ui/usePresentationMotion': { usePresentationMotion: () => ({ reducedMotion, foreground, motionEnabled }) },
       });
-      const markup = renderToStaticMarkup(React.createElement(language.LangProvider, null,
-        React.createElement(Landing, { onStart: () => {} })));
+      const render = (props) => renderToStaticMarkup(React.createElement(language.LangProvider, null,
+        React.createElement(Landing, { onStart: () => {}, ...props })));
+      const markup = render({ onOpenSaves: () => {} });
       assert.equal((markup.match(/<h1\b/g) || []).length, 1);
       assert.match(markup, /aria-label="Terminal Detective"/);
-      assert.match(markup, new RegExp(`<div class="td-page-shell td-landing" data-motion-reduced="${reducedMotion}" data-motion-paused="${!foreground}">`));
-      assert.equal((markup.match(/td-landing-gold-edge/g) || []).length, 7, 'case, action, identity and four feature cards carry gold edges');
-      assert.match(markup, new RegExp(`data-motion-reduced="${reducedMotion}"`));
-      assert.match(markup, new RegExp(`data-motion-paused="${!foreground}"`));
-      assert.match(markup, /<span class="td-gold-flow-text td-landing-gold-title">TERMINAL<\/span>/);
-      assert.match(markup, /<span class="td-gold-flow-text td-landing-gold-title is-second">DETECTIVE<\/span>/);
-      assert.doesNotMatch(markup, /td-type-slice|td-sliced-title/);
-      assert.match(markup, /<svg/);
+      assert.ok(markup.includes('data-motion-reduced="' + reducedMotion + '"'));
+      assert.ok(markup.includes('data-motion-paused="' + !foreground + '"'));
+      assert.ok(markup.includes('data-play="' + motionEnabled + '"'));
+      assert.match(render({ obscured: true }), /data-play="false"/);
+      assert.ok(render({ narrating: true }).includes('data-play="' + motionEnabled + '"'));
+      assert.match(markup, /<time .*datetime="\d\d:\d\d:\d\d"/i);
+      assert.match(markup, /class="td-office-bar"><p class="td-office-bureau"><svg[^>]+aria-hidden="true"/);
+      assert.ok(markup.includes((lang === 'zh' ? '皇家侦探署' : 'Royal Detective Bureau') + '</span></p><time class="td-office-clock"'));
+      assert.match(markup, /<button [^>]*aria-keyshortcuts="Space E"/);
+      assert.match(markup, /<kbd>Space<\/kbd>\/<kbd>E<\/kbd>/);
+      assert.doesNotMatch(markup, /td-legacy-landing-compat|2\/6/);
+      const labels = lang === 'zh'
+        ? ['终端神探', '序幕', '雨落四十七层', '侦探亲启', '开始调查', '案件存档', '手记', '地图']
+        : ['Terminal Detective', 'Prelude', 'Rain on the 47th Floor', 'Private', 'Start investigation', 'Saved cases', 'Notes', 'Map'];
+      assert.ok(markup.includes('class="td-sr-only">' + labels[0] + '</span></h1>'));
+      for (const label of labels) assert.ok(markup.includes(label), label);
+      const busy = render({ busy: true, error: 'offline', onOpenSaves: () => {} });
+      assert.match(busy, /td-office-letter"[^>]*disabled=""[^>]*aria-busy="true"/);
+      assert.match(busy, /td-office-saves"[^>]*disabled=""/);
+      assert.match(busy, /role="alert">offline/);
+      assert.doesNotMatch(render({}), /td-office-saves/);
     }
   }
-  const css = read('index.css');
-  const gold = css.match(/\.td-landing-title-words \.td-landing-gold-title \{([^}]+)\}/)?.[1];
-  assert.ok(gold);
-  assert.match(gold, /linear-gradient\(92deg,#7b4f12 0%,#f0cb70 18%,#fff7c7 34%,#b97718 51%,#ffe89b 69%,#fff8cf 82%,#8b5917 100%\)/);
-  assert.match(gold, /background-size: 300% 100%/);
-  assert.match(gold, /background-clip: text/);
-  assert.match(gold, /-webkit-text-fill-color: transparent/);
-  assert.match(gold, /animation: td-gold-flow 6s linear infinite/);
-  assert.match(css, /\.td-landing-title-words\[data-motion-reduced="true"\] \.td-landing-gold-title \{ animation: none; \}/);
-  assert.match(css, /\.td-landing-title-words\[data-motion-paused="true"\] \.td-landing-gold-title \{ animation-play-state: paused; \}/);
-  assert.doesNotMatch(css, /\.td-landing-title \.td-sliced-title/);
 });
 
-test('the whole landing keeps warm gold surfaces, masked edge flow and motion safeguards', () => {
-  const css = read('index.css');
-  const landing = css.match(/\.td-landing \{([^}]+)\}/)?.[1];
-  assert.match(landing, /--landing-gold: #f0c76b/);
-  assert.match(landing, /#100d08 0%, #060605 48%, #0e0b06 100%/);
-  const edge = css.match(/\.td-landing \.td-landing-gold-edge::before \{([^}]+)\}/)?.[1];
-  assert.match(edge, /pointer-events: none/);
-  assert.match(edge, /inset: 0;/, 'the gold edge stays inside overflow-hidden panels');
-  assert.match(edge, /mask-composite: exclude/);
-  assert.match(edge, /-webkit-mask-composite: xor/);
-  assert.match(edge, /animation: td-gold-edge 8s linear infinite/);
-  assert.match(css, /\.td-landing\[data-motion-reduced="true"\][^{]+\{ animation: none !important; transition: none !important; \}/);
-  assert.match(css, /\.td-landing\[data-motion-paused="true"\][^{]+\{ animation-play-state: paused !important; \}/);
-  assert.match(css, /\.td-landing-title-words \{[^}]*display: grid;/, 'eyebrow and title cannot share a line on wide screens');
-  assert.equal((css.match(/\.td-gold-flow-text \{/g) || []).length, 1, 'gold text has a single source of truth');
-  const noirOverrides = css.slice(css.indexOf('/* Noir bureau presentation */'), css.indexOf('@keyframes td-noir-progress'));
-  assert.doesNotMatch(noirOverrides, /\.(?:td-landing\b|td-gold-flow-text\b|td-detective-(?:figure|identity|orbit|lens|silhouette)\b)[^{]*\{[^}]*(?:background:|animation: none)/, 'global noir styles must not turn the landing blue or disable gold flow');
+test('the office clock aligns with the local second and resyncs after a suspended tab', () => {
+  let cleanup, pending, delay, date, displayed;
+  const listeners = new Map();
+  const events = {
+    addEventListener: (name, listener) => listeners.set(name, listener),
+    removeEventListener: name => listeners.delete(name),
+    setTimeout(fn, ms) { pending = fn; delay = ms; return 1; },
+    clearTimeout() { pending = undefined; },
+  };
+  const { LiveClock } = load('components/game/GameLanding.jsx', {
+    react: {
+      ...react, useEffect: effect => { cleanup = effect(); },
+      useState: initial => [initial(), current => { displayed = current; }],
+    },
+    '@/lib/lang.jsx': {}, '@/components/ui/Icon': icons, './gameLanding.css': {},
+    './office/OfficeStage.jsx': {}, '@/components/ui/usePresentationMotion': {},
+  }, { window: events, document: events, Date: class { constructor() { return date; } } },
+  '\nexport { LiveClock };');
+  date = new Date(2026, 11, 20, 23, 59, 59, 927);
+  const element = LiveClock({ label: 'Local time' });
+  assert.equal(element.props.dateTime, '23:59:59');
+  assert.equal(delay, 73);
+  date = new Date(2026, 11, 21);
+  pending();
+  assert.equal(displayed.getHours(), 0);
+  assert.equal(delay, 1000);
+  date = new Date(2026, 11, 21, 7, 55, 4, 155);
+  listeners.get('visibilitychange')();
+  assert.equal(displayed.getTime(), date.getTime());
+  assert.equal(delay, 845);
+  cleanup();
+  assert.equal(listeners.size, 0);
+  assert.equal(pending, undefined);
+});
+
+test('Space and E open the envelope only while the landing page is available', () => {
+  let handle, modal = false, starts = 0;
+  const window = {
+    addEventListener: (name, listener) => { assert.equal(name, 'keydown'); handle = listener; },
+    removeEventListener: (name, listener) => { assert.equal(listener, handle); handle = undefined; },
+  };
+  let cleanup;
+  const { Letter } = load('components/game/GameLanding.jsx', {
+    react: { ...react, useEffect: effect => { cleanup = effect(); } },
+    '@/lib/lang.jsx': {}, '@/components/ui/Icon': icons, './gameLanding.css': {},
+    './office/OfficeStage.jsx': {},
+    '@/components/ui/usePresentationMotion': {},
+  }, { window, document: { querySelector: () => modal } }, '\nexport { Letter };');
+  const props = { copy: {}, onStart: () => { starts++; } };
+  Letter({ ...props, busy: true });
+  assert.equal(handle, undefined);
+  Letter({ ...props, covered: true });
+  assert.equal(handle, undefined);
+  Letter({ ...props, busy: false });
+  const press = (key, options = {}) => {
+    let prevented = false;
+    handle({ key, target: {}, preventDefault() { prevented = true; }, ...options });
+    return prevented;
+  };
+  for (const key of [' ', 'e']) {
+    for (const field of ['altKey', 'ctrlKey', 'metaKey', 'isComposing', 'defaultPrevented']) {
+      assert.equal(press(key, { [field]: true }), false);
+    }
+    assert.equal(press(key, { repeat: true }), true);
+    assert.equal(press(key, { target: { closest: () => true } }), false);
+    modal = true;
+    assert.equal(press(key), false);
+    modal = false;
+  }
+  assert.equal(press('a'), false);
+  const otherButton = { closest: selector => selector.includes('button') };
+  assert.equal(press(' ', { target: otherButton }), false, 'other controls keep native Space activation');
+  const letter = { matches: selector => selector === '.td-office-letter' };
+  for (const field of ['shiftKey', 'ctrlKey', 'metaKey', 'altKey', 'isComposing']) {
+    assert.equal(press(' ', { target: letter, [field]: true }), true, 'suppress native click on the letter');
+  }
+  assert.equal(starts, 0);
+  assert.equal(press(' '), true);
+  assert.equal(press(' ', { target: letter }), true);
+  assert.equal(press('Spacebar'), true);
+  assert.equal(press('Unidentified', { code: 'Space' }), true);
+  assert.equal(press('e'), true);
+  assert.equal(press('E', { shiftKey: true }), true);
+  assert.equal(starts, 6);
+  cleanup();
+  assert.equal(handle, undefined);
+});
+
+test('holding Space through the opening animation cannot activate the newly focused dialog button', () => {
+  const { default: Chooser } = load('components/game/theater/StoryModeChooser.jsx', {
+    react: { ...react, useEffect() {}, useId: () => 'test', useRef: () => ({ current: null }) },
+    '@/lib/lang.jsx': { useLang: () => ({ lang: 'zh' }) }, './officePaper.css': {},
+  });
+  const dialog = Chooser({});
+  const prevented = [];
+  for (const [key, repeat] of [[' ', true], [' ', false], ['Tab', true], ['Escape', false]]) {
+    dialog.props.onKeyDown({ key, repeat, preventDefault: () => prevented.push([key, repeat]) });
+  }
+  assert.deepEqual(prevented, [[' ', true]]);
 });
 
 test('canvas icons use the shared vector geometry rather than font emoji', () => {

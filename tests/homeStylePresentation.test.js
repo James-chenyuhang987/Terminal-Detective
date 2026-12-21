@@ -13,16 +13,31 @@ test('homepage directions are four live scene candidates with scene-native inves
   for (const id of ['desk', 'wall', 'street', 'lab']) assert.match(showcase, new RegExp(`td-home-style-${id}`));
   for (const entry of ['打开案件夹', '解锁档案', '进入现场', '启动案件重建']) assert.match(showcase, new RegExp(entry));
   assert.match(app, /preview === 'home-styles'/);
-  assert.doesNotMatch(landing, /td-cinematic-examine|检查信封|EXAMINE LETTER/);
-  assert.match(landing, /td-cinematic-character-art/);
-  assert.match(landing, /td-cinematic-letter-seal/);
-  assert.match(landing, /td-character-arm-right/);
 });
 
-test('landing and opening scenes do not depend on the supplied image background', () => {
-  assert.doesNotMatch(landing, /landing-rain-office\.png/);
-  assert.doesNotMatch(opening, /landing-rain-office\.png/);
-  assert.doesNotMatch(css, /landing-rain-office\.png/);
-  for (const layer of ['td-cinematic-character', 'td-cinematic-lamp', 'td-cinematic-window-rain', 'td-cinematic-evidence']) assert.match(landing, new RegExp(layer));
-  for (const keyframe of ['td-cinematic-walk-in', 'td-cinematic-light-breathe', 'td-cinematic-arm-a']) assert.match(css, new RegExp(`@keyframes ${keyframe}`));
+test('the office uses clean scene art and keeps the envelope and motion layers together', () => {
+  const office = read('src/components/game/gameLanding.css');
+  assert.doesNotMatch(landing + opening + css + office, /landing-rain-office\.png/);
+  assert.doesNotMatch(landing, /LandingDetectiveModel|td-cinematic-character-art/);
+  const stage = read('src/components/game/office/stage.js');
+  const canvas = read('src/components/game/office/OfficeStage.jsx');
+  assert.match(stage, /WebGLRenderer/);
+  assert.match(stage, /requestAnimationFrame/);
+  for (const layer of ['td-office-letter', 'td-office-canvas', 'td-office-seal']) {
+    assert.ok((landing + canvas).includes(layer));
+    assert.ok(office.includes('.' + layer));
+  }
+  assert.match(office, /data-motion-reduced="true"[^{]+\{\s*animation: none;/);
+  assert.match(office, /data-motion-paused="true"[^{]+\{ animation-play-state: paused;/);
+  assert.match(app, /preview === 'landing'/);
+  const paper = read('src/components/game/theater/officePaper.css');
+  const assets = new Set([...(stage + office + paper).matchAll(/'([^']+?\.webp)'/g)]
+    .map(([, url]) => url.split('/').pop()));
+  assert.ok(assets.has('rain-bureau.webp') && assets.has('rain-bureau-portrait.webp'));
+  assert.ok(assets.has('neon-blood-photos.webp'));
+  assert.ok(assets.has('title-zh.webp') && assets.has('title-en.webp'));
+  for (const asset of assets) {
+    const data = readFileSync(new URL('../public/assets/home/' + asset, import.meta.url));
+    assert.equal(data.toString('ascii', 8, 12), 'WEBP');
+  }
 });

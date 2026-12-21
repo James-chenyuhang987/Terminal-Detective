@@ -65,3 +65,35 @@
   .td-narrative nav button { flex: 1; font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce) { .td-narrative { scroll-behavior: auto; } .td-narrative button { transition: none; } }
+
+/* While the prologue plays, leave the detective and the rain in view. */
+.td-narrative[data-office="true"] {
+  inset: auto max(12px, 3vw) max(12px, env(safe-area-inset-bottom), 4dvh) auto;
+  width: min(620px, 47vw);
+  height: min(68dvh, 560px);
+  background: linear-gradient(125deg, #1c1713f7, #0b0a0aed);
+}
+.td-narrative[data-office="true"]::backdrop { background: #06050522; }
+@media (max-aspect-ratio: 6/5) {
+  .td-narrative[data-office="true"] {
+    inset-inline: 10px;
+    width: calc(100% - 20px);
+    height: 46dvh;
+  }
+}
+@media (max-height: 510px) {
+  .td-narrative[data-office="true"] {
+    inset: 12px;
+    margin: auto;
+    width: min(760px, 100% - 24px);
+    height: calc(100dvh - 24px);
+  }
+}
+.td-narrative[data-office="true"] header small { color: #c9aa7a; }
+.td-narrative[data-office="true"] button:not(.is-primary) { background: #352a22; border-color: #bd995970; }
+.td-narrative[data-office="true"] button:not(.is-primary):hover:not(:disabled) { background: #523929; border-color: var(--narrative-gold); }
+@media (max-width: 390px) {
+  .td-narrative[data-office="true"] { bottom: max(8px, env(safe-area-inset-bottom)); padding: 11px; }
+  .td-narrative[data-office="true"] .td-narrative-actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+  .td-narrative[data-office="true"] button { padding-inline: 2px; line-height: 1.25; }
+}

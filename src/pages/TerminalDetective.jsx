@@ -564,8 +564,10 @@ export default function TerminalDetective() {
   };
 
   let content;
-  if (screen === 'LANDING') {
-    content = <GameLanding busy={startBusy || saveBusy} error={startError} onStart={handleStart} onOpenSaves={openSaveLibrary} />;
+  const prologue = entryNarrative?.kind === 'prologue';
+  if (screen === 'LANDING' || prologue) {
+    content = <GameLanding obscured={showModeChooser} narrating={prologue}
+      busy={startBusy || saveBusy} error={startError} onStart={handleStart} onOpenSaves={openSaveLibrary} />;
   } else if (screen === 'SAVES') {
     content = <SaveLibrary saves={savedRuns} currentRunId={activeRun?.id} busy={saveBusy}
       error={saveError} supported={multiSaveEnabled} limit={saveLibraryLimit} readOnly={isReadOnly}
@@ -668,6 +670,7 @@ export default function TerminalDetective() {
         </Suspense>
       </div>
       {entryNarrative && <NarrativeOverlay
+        inOffice={prologue}
         key={entryNarrative.kind === 'briefing' ? entryNarrative.caseData.case_id : 'prologue'}
         {...(entryNarrative.kind === 'briefing' ? caseBriefingNarrative(entryNarrative.caseData, lang) : worldNarrative(lang))}
         lang={lang} busy={narrativeBusy} error={narrativeError}

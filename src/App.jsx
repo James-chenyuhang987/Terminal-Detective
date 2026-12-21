@@ -8,8 +8,8 @@ import AppErrorBoundary from '@/components/AppErrorBoundary.jsx';
 import GlobalClickEffects from '@/components/game/GlobalClickEffects.jsx';
 import OpeningVariantShowcase from '@/components/game/OpeningVariantShowcase.jsx';
 import HomeStyleShowcase from '@/components/game/HomeStyleShowcase.jsx';
-import GameLanding from '@/components/game/GameLanding.jsx';
 
+const LandingPreview = lazy(() => import('@/components/game/LandingPreview.jsx'));
 const ProfileAppShell = lazy(() => import('@/components/ProfileAppShell.jsx'));
 
 function AppLoading() {
@@ -34,7 +34,6 @@ const AuthenticatedApp = () => {
   return <ProfileAppShell />;
 };
 
-
 function App() {
   const preview = typeof window !== 'undefined'
     ? new URLSearchParams(window.location.search).get('preview')
@@ -43,7 +42,9 @@ function App() {
     <AppErrorBoundary>
       <LangProvider>
         <SettingsProvider>
-          {preview === 'opening' ? <OpeningVariantShowcase /> : preview === 'home-styles' ? <HomeStyleShowcase /> : preview === 'landing' ? <GameLanding onStart={() => undefined} /> : (
+          {preview === 'opening' ? <OpeningVariantShowcase />
+            : preview === 'home-styles' ? <HomeStyleShowcase />
+            : preview === 'landing' ? <Suspense fallback={<AppLoading />}><LandingPreview /></Suspense> : (
             <>
               <GlobalClickEffects />
               <AuthProvider>

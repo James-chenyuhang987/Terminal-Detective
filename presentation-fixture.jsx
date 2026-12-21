@@ -3,12 +3,8 @@ import { createRoot } from 'react-dom/client';
 import '@/index.css';
 import { LangProvider } from '@/lib/lang.jsx';
 import { SettingsProvider } from '@/lib/settings.jsx';
-import GameLanding from '@/components/game/GameLanding.jsx';
+import LandingPreview from '@/components/game/LandingPreview.jsx';
 import DetectiveHome from '@/components/game/DetectiveHome.jsx';
-
-function Landing() {
-  return <GameLanding onStart={() => {}} />;
-}
 
 function Home() {
   return <DetectiveHome onEnterLobby={() => {}} onOpenCases={() => {}} onRegister={() => {}} />;
@@ -16,7 +12,7 @@ function Home() {
 
 function App() {
   const page = new URLSearchParams(window.location.search).get('page') || 'landing';
-  const content = page === 'home' ? <Home /> : <Landing />;
+  const content = page === 'home' ? <Home /> : <LandingPreview />;
   return (
     <SettingsProvider>
       <LangProvider>{content}</LangProvider>
