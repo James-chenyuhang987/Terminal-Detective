@@ -54,6 +54,8 @@ function harness({ activeRun = oldRun, selectedCase = ALL_CASES[0], response, lo
     startRef: { current: false }, newSaveIntentRef: { current: false }, teamIntentRef: { current: null },
     briefingRequestRef: { current: null }, briefedRunRef: { current: false },
     screen: state.screen, entryReturnScreenRef: { current: 'HOME' },
+    saveLibraryReturnScreen: 'LANDING',
+    setSaveLibraryReturnScreen: value => { bindings.saveLibraryReturnScreen = value; },
     setScreen: value => { state.screen = value; bindings.screen = value; },
     setRunOwner: value => { state.owner = value; },
     setRestoreEpoch: next => { state.epoch = typeof next === 'function' ? next(state.epoch) : next; },
@@ -89,6 +91,37 @@ function harness({ activeRun = oldRun, selectedCase = ALL_CASES[0], response, lo
     'openCasesWithSavedTeam', 'resumeSavedRun', 'refreshSaves']) bindings[name] = (...args) => call(name, ...args);
   return { state, bindings, call, switchOwner() { bindings.account = { id: 'owner-b' }; bindings.navigationRef.current = { owner: 'owner-b' }; } };
 }
+
+test('the archive returns to the opening office even after a registered profile has loaded', async () => {
+  const library = nodes(page, node => ts.isJsxSelfClosingElement(node) && node.tagName.getText() === 'SaveLibrary')[0];
+  const back = library.attributes.properties.find(item => item.name?.getText() === 'onBack').initializer.expression;
+  for (const hasProfile of [false, true]) {
+    const app = harness();
+    app.bindings.setScreen('LANDING');
+    if (!hasProfile) app.bindings.profile = null;
+    const opening = app.call('openSaveLibrary');
+    // Loading cloud metadata must not change the destination of Back to Home.
+    app.bindings.profile = { detective_name: 'NEXUS' };
+    await opening;
+    assert.equal(app.state.screen, 'SAVES');
+    evaluate(back, app.bindings)();
+    assert.equal(app.state.screen, 'LANDING');
+    assert.equal(app.state.calls.length, 0, 'leaving the archive must not submit a cloud command');
+    assert.strictEqual(app.state.run, oldRun);
+  }
+});
+
+test('the registered detective can return to the hub from its archive entry', async () => {
+  const app = harness();
+  const library = nodes(page, node => ts.isJsxSelfClosingElement(node) && node.tagName.getText() === 'SaveLibrary')[0];
+  const back = library.attributes.properties.find(item => item.name?.getText() === 'onBack').initializer.expression;
+  for (const screen of ['HOME', 'CASE_SELECT', 'LANDING']) {
+    app.bindings.setScreen(screen);
+    await app.call('openSaveLibrary');
+    evaluate(back, app.bindings)();
+    assert.equal(app.state.screen, screen === 'LANDING' ? 'LANDING' : 'HOME');
+  }
+});
 
 test('new investigation uses the default team and explicitly creates a separate paid save despite a mounted old run', async () => {
   const app = harness();

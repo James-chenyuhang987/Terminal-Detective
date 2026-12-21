@@ -25,6 +25,7 @@ function load(path, imports, bindings = {}, suffix = '') {
   return exports;
 }
 const react = { ...React, default: React };
+const badge = load('components/game/office/BureauBadge.jsx', { react });
 const icons = load('components/ui/Icon.jsx', { react, './iconData.js': { ICON_PATHS, resolveIconName, iconTextParts } });
 
 test('original semantic SVG icons cover legacy authored values without changing persisted strings', () => {
@@ -95,7 +96,7 @@ test('the office renders localized, accessible controls and honors motion settin
       const motionEnabled = !reducedMotion && foreground;
       const { default: Landing } = load('components/game/GameLanding.jsx', {
         react, '@/lib/lang.jsx': language, '@/components/ui/Icon': icons, './gameLanding.css': {},
-        './office/OfficeStage.jsx': { default: ({ play }) => React.createElement('canvas', { 'data-play': String(play) }) },
+        './office/BureauBadge.jsx': badge, './office/OfficeStage.jsx': { default: ({ play }) => React.createElement('canvas', { 'data-play': String(play) }) },
         '@/components/ui/usePresentationMotion': { usePresentationMotion: () => ({ reducedMotion, foreground, motionEnabled }) },
       });
       const render = (props) => renderToStaticMarkup(React.createElement(language.LangProvider, null,
@@ -143,7 +144,7 @@ test('the office clock aligns with the local second and resyncs after a suspende
       useState: initial => [initial(), current => { displayed = current; }],
     },
     '@/lib/lang.jsx': {}, '@/components/ui/Icon': icons, './gameLanding.css': {},
-    './office/OfficeStage.jsx': {}, '@/components/ui/usePresentationMotion': {},
+    './office/BureauBadge.jsx': badge, './office/OfficeStage.jsx': {}, '@/components/ui/usePresentationMotion': {},
   }, { window: events, document: events, Date: class { constructor() { return date; } } },
   '\nexport { LiveClock };');
   date = new Date(2026, 11, 20, 23, 59, 59, 927);
@@ -173,7 +174,7 @@ test('Space and E open the envelope only while the landing page is available', (
   const { Letter } = load('components/game/GameLanding.jsx', {
     react: { ...react, useEffect: effect => { cleanup = effect(); } },
     '@/lib/lang.jsx': {}, '@/components/ui/Icon': icons, './gameLanding.css': {},
-    './office/OfficeStage.jsx': {},
+    './office/BureauBadge.jsx': badge, './office/OfficeStage.jsx': {},
     '@/components/ui/usePresentationMotion': {},
   }, { window, document: { querySelector: () => modal } }, '\nexport { Letter };');
   const props = { copy: {}, onStart: () => { starts++; } };

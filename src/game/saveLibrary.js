@@ -38,6 +38,7 @@ export function savePresentation(save, lang = 'zh', currentRunId = null) {
   const clueTotal = suppliedTotal > 0 ? Math.max(clueCount, suppliedTotal) : 0;
   return {
     id, caseId, title, zone, status, resumable,
+    subtitle: zh ? (caseData?.en?.title || caseData?.subtitle || '') : '',
     active: status === 'active',
     current: Boolean(id && (id === currentRunId || save?.selected === true)),
     statusLabel: STATUS_LABELS[status]?.[zh ? 0 : 1] || (zh ? '状态待确认' : 'Status unavailable'),

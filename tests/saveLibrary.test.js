@@ -18,6 +18,7 @@ function loadLibrary(react = React) {
     '@/lib/lang.jsx': { useLang: () => ({ lang: language }) },
     '@/components/ui/Icon': { default: () => null },
     '@/game/saveLibrary': { groupLibrarySaves },
+    './office/BureauBadge.jsx': { default: ({ label }) => React.createElement('span', null, label) },
     './saveLibrary.css': {},
   };
   const exports = {};
@@ -116,13 +117,15 @@ test('library renders bilingual status, progress, current highlight and read-onl
     const markup = renderToStaticMarkup(React.createElement(SaveLibrary, {
       ...baseProps, currentRunId: 'run-a', saves: [save(), save({ id: 'finished', status: 'settled', grade: 'B' })],
     }));
-    assert.match(markup, /td-save-card is-current/);
-    assert.ok(markup.includes(language === 'zh' ? '进度保存库' : 'Save Library'));
+    assert.match(markup, /td-save-index-entry is-current/);
+    assert.ok(markup.includes(language === 'zh' ? '案件存档' : 'Save Library'));
     assert.ok(markup.includes(language === 'zh' ? '当前调查' : 'Current investigation'));
     assert.ok(markup.includes(language === 'zh' ? '已结束' : 'Finished'));
     assert.match(markup, /<progress max="100" value="33" aria-label="[^"]+3 \/ 9"/);
     assert.equal([...markup.matchAll(/class="td-save-button is-resume"/g)].length, 1);
     assert.match(markup, /<time dateTime="2026-10-16T01:00:00.000Z">/);
+    assert.equal([...markup.matchAll(/aria-pressed="true"/g)].length, 1);
+    assert.match(markup, /class="td-save-photo"/);
     assert.doesNotMatch(markup, /神经接口|Neural|PRIVATE_ANSWER|undefined|Invalid Date/);
   }
 });
@@ -187,11 +190,57 @@ function interactiveLibrary(props) {
       return refs[index];
     },
   });
-  return { render() { stateCursor = 0; refCursor = 0; id = 0; return Component(props); } };
+  return { render(next = props) { stateCursor = 0; refCursor = 0; id = 0; return Component(next); } };
 }
 const buttons = tree => descendants(tree, node => node.type === 'button');
 const findButton = (tree, className) => buttons(tree).find(node => String(node.props.className).includes(className));
 const finishTick = () => new Promise(resolve => setImmediate(resolve));
+
+test('the index selects a specific save with no cloud mutation, even for the same case', async () => {
+  language = 'zh';
+  const first = save();
+  const second = save({ id: 'second', zone_id: 'zone_datacenter', clue_count: 6 });
+  const history = save({ id: 'past', case_id: 'Lvl_02', status: 'settled', grade: 'A' });
+  const calls = [];
+  const props = { ...baseProps, currentRunId: first.id, saves: [first, second, history], onResume: item => calls.push(item) };
+  const view = interactiveLibrary(props);
+  const rows = tree => buttons(tree).filter(node => node.props.className === 'td-save-index-row');
+  assert.equal(rows(view.render())[0].props['aria-pressed'], true, 'current save initially selected');
+  rows(view.render())[1].props.onClick({ detail: 0 });
+  let tree = view.render();
+  assert.ok(renderToStaticMarkup(tree).includes('数据中心'));
+  assert.match(renderToStaticMarkup(tree), /<progress max="100" value="67"/);
+  assert.equal(rows(tree)[1].props['aria-pressed'], true);
+  assert.equal(calls.length, 0);
+
+  // A refresh may replace the objects and reorder summaries. The id, not
+  // the case title or array position, identifies the chosen save.
+  const refreshed = { ...second, clue_count: 7 };
+  const refreshedProps = { ...props, saves: [history, refreshed, first] };
+  tree = view.render(refreshedProps);
+  assert.match(renderToStaticMarkup(tree), /<progress max="100" value="78"/);
+  findButton(tree, 'is-resume').props.onClick();
+  assert.deepEqual(calls, [refreshed]);
+  await finishTick();
+
+  rows(view.render(refreshedProps))[2].props.onClick({ detail: 0 });
+  const finished = renderToStaticMarkup(view.render(refreshedProps));
+  assert.match(finished, /幽灵协议/);
+  assert.match(finished, /结案评级/);
+  assert.match(finished, /td-save-file-cover/);
+  assert.doesNotMatch(finished, /class="td-save-photo"|class="td-save-button is-resume"/);
+  assert.equal(calls.length, 1);
+});
+
+test('preview records can be inspected but cannot start, refresh or resume a real investigation', () => {
+  language = 'en';
+  const markup = renderToStaticMarkup(React.createElement(SaveLibrary, { ...baseProps, saves: [save()], preview: true }));
+  assert.match(markup, /Sample saves · Preview only/);
+  for (const action of ['is-primary', 'is-refresh', 'is-resume']) {
+    assert.match(markup, new RegExp('class="td-save-button ' + action + '" disabled=""'));
+  }
+  assert.match(markup, /class="td-save-index-row" aria-pressed="true"/);
+});
 
 test('native resume button supports keyboard activation and blocks duplicate clicks before a rerender', async () => {
   language = 'zh';

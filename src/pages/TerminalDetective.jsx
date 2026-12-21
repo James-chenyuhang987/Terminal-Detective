@@ -68,6 +68,7 @@ export default function TerminalDetective() {
   const multiSaveEnabled = saveLibraryVersion >= 1;
   const newSaveIntentRef = useRef(false);
   const [newSaveMode, setNewSaveMode] = useState(false);
+  const [saveLibraryReturnScreen, setSaveLibraryReturnScreen] = useState('LANDING');
   const [saveBusy, setSaveBusy] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [runOwner, setRunOwner] = useState(null);
@@ -105,6 +106,7 @@ export default function TerminalDetective() {
     setStartError('');
     setRegError('');
     setNewSaveMode(false);
+    setSaveLibraryReturnScreen('LANDING');
     setScreen('LANDING');
   }, [ownerKey]);
 
@@ -406,6 +408,9 @@ export default function TerminalDetective() {
 
   const openSaveLibrary = async () => {
     if (caseStartRef.current || startRef.current) return;
+    // The introductory office and the registered detective's Home are
+    // separate screens. Remember which Home the player opened the archive from.
+    setSaveLibraryReturnScreen(screen === 'LANDING' || !profile?.detective_name ? 'LANDING' : 'HOME');
     setScreen('SAVES');
     await refreshSaves();
   };
@@ -572,7 +577,7 @@ export default function TerminalDetective() {
     content = <SaveLibrary saves={savedRuns} currentRunId={activeRun?.id} busy={saveBusy}
       error={saveError} supported={multiSaveEnabled} limit={saveLibraryLimit} readOnly={isReadOnly}
       onResume={resumeSavedRun} onRefresh={refreshSaves} onNewGame={() => openCasesWithSavedTeam()}
-      onBack={() => setScreen(profile?.detective_name ? 'HOME' : 'LANDING')} />;
+      onBack={() => setScreen(saveLibraryReturnScreen)} />;
   } else if (screen === 'REGISTRATION') {
     content = (
       <DetectiveRegistration
