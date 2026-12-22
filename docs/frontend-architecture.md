@@ -175,7 +175,7 @@ The [narrative engine](../src/game/narrativeEngine.js) and [case text](../src/ga
 
 ## Build paths and diagnostics
 
-[Vite](../vite.config.js) gives an explicit `VITE_BASE_PATH` precedence. With it unset, a Pages build under `GITHUB_ACTIONS=true` takes the final component of `GITHUB_REPOSITORY` as its directory. A repository ending in `.github.io` uses the root. The Worker build uses `/`. Resolve public files through `import.meta.env.BASE_URL`. The API origin is configured separately.
+[Vite](../vite.config.js) gives an explicit `VITE_BASE_PATH` precedence. With it unset, a GitHub Pages build under `GITHUB_ACTIONS=true` takes the final component of `GITHUB_REPOSITORY` as its directory. A repository ending in `.github.io` uses the root. The Worker and Cloudflare Pages builds both use `/`. Resolve public files through `import.meta.env.BASE_URL`. The API origin is configured separately.
 
 | Symptom | First comparison |
 | --- | --- |
@@ -377,7 +377,7 @@ flowchart TD
 
 ## 构建路径与排查
 
-[Vite](../vite.config.js) 优先使用显式设置的 `VITE_BASE_PATH`。未设置时，`GITHUB_ACTIONS=true` 的 Pages 构建使用 `GITHUB_REPOSITORY` 最后一段作为目录。仓库名以 `.github.io` 结尾时使用根路径。Worker 使用 `/`。解析公共文件时使用 `import.meta.env.BASE_URL`。API 来源单独配置。
+[Vite](../vite.config.js) 优先使用显式设置的 `VITE_BASE_PATH`。未设置时，`GITHUB_ACTIONS=true` 的 GitHub Pages 构建使用 `GITHUB_REPOSITORY` 最后一段作为目录。仓库名以 `.github.io` 结尾时使用根路径。Worker 和 Cloudflare Pages 均使用 `/`。解析公共文件时使用 `import.meta.env.BASE_URL`。API 来源单独配置。
 
 | 现象 | 优先核对 |
 | --- | --- |

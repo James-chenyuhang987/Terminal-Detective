@@ -8,7 +8,7 @@ A **case** defines a story. A **run** records one player’s attempt. Two saves 
 
 ## Request routing
 
-The [Worker entry point](../cloudflare/worker/index.js) dispatches API requests before the static asset fallback. A Worker-hosted page uses its own origin. The Pages build sends requests to the Worker origin. The Pages repository directory belongs in asset URLs only. Compare the API origin, application ID and Firebase project separately when diagnosing a deployment.
+The [Worker entry point](../cloudflare/worker/index.js) dispatches API requests before the static asset fallback. A Worker-hosted page uses its own origin. Cloudflare Pages and GitHub Pages both send requests to the Worker origin. Only GitHub Pages uses the repository directory in asset URLs. Compare the API origin, application ID and Firebase project separately when diagnosing a deployment.
 
 ```mermaid
 flowchart TD
@@ -265,7 +265,7 @@ Before changing storage, review [migration precautions](../cloudflare/README.md#
 
 ## 请求路由
 
-[Worker 入口](../cloudflare/worker/index.js) 先分派 API 请求，再处理静态资源回退。Worker 托管的页面使用同源接口，Pages 构建则将请求发送到 Worker 所在的源。Pages 仓库目录只用于资源网址。排查部署问题时，分别核对 API 来源、应用 ID 和 Firebase 项目。
+[Worker 入口](../cloudflare/worker/index.js) 先分派 API 请求，再处理静态资源回退。Worker 托管的页面使用同源接口，Cloudflare Pages 和 GitHub Pages 都将请求发送到 Worker 所在的源。只有 GitHub Pages 的资源网址包含仓库目录。排查部署问题时，分别核对 API 来源、应用 ID 和 Firebase 项目。
 
 ```mermaid
 flowchart TD

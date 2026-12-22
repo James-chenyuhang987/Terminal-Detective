@@ -1,8 +1,8 @@
 # Terminal Detective on Cloudflare
 
-[Game overview](../README.md) · [Production site](https://terminal-detective-codex.terminal-detective.workers.dev/) · [Worker health](https://terminal-detective-codex.terminal-detective.workers.dev/api/cloudflare/status) · [Authentication configuration](https://terminal-detective-codex.terminal-detective.workers.dev/api/auth/config)
+[Game overview](../README.md) · [Play on Cloudflare Pages](https://tdcase.pages.dev/) · [Worker site](https://terminal-detective-codex.terminal-detective.workers.dev/) · [Worker health](https://terminal-detective-codex.terminal-detective.workers.dev/api/cloudflare/status) · [Authentication configuration](https://terminal-detective-codex.terminal-detective.workers.dev/api/auth/config)
 
-The [Worker](worker/index.js) serves the Vite build and handles `/api/*`. Firebase Authentication identifies the player. Cloudflare D1 stores profiles, investigation state and operation receipts under the Firebase UID. The GitHub Pages mirror serves the same client and sends its API requests to the Worker.
+The [Worker](worker/index.js) serves the Vite build and handles `/api/*`. Firebase Authentication identifies the player. Cloudflare D1 stores profiles, investigation state and operation receipts under the Firebase UID. Cloudflare Pages serves the game at the root of `tdcase.pages.dev`. The GitHub Pages mirror serves it under the repository path. Both use the same Worker API, Firebase project and D1 database.
 
 For a quick look at the game, follow the [office preview instructions](../README.md#run-locally). See the [frontend guide](../docs/frontend-architecture.md) for rendering and the [backend guide](../docs/backend-architecture.md) for how the Worker processes an investigation. The steps below cover setup and deployment.
 
@@ -29,7 +29,7 @@ Match these settings in [wrangler.jsonc](../wrangler.jsonc).
 | --- | --- |
 | `vars.APP_ID` | The game's `VITE_APP_ID`, which defaults to `terminal-detective`. |
 | `vars.FIREBASE_PROJECT_ID` | The same project as `VITE_FIREBASE_PROJECT_ID`. |
-| `vars.CORS_ALLOWED_ORIGINS` | Comma-separated origins, including the Pages origin if used. Use an exact origin such as `https://james-chenyuhang987.github.io` without a path or trailing slash. |
+| `vars.CORS_ALLOWED_ORIGINS` | Comma-separated exact origins for both Pages sites. Include `https://tdcase.pages.dev` for the short URL. Use an exact origin such as `https://james-chenyuhang987.github.io` without a path or trailing slash. |
 | `d1_databases` | One binding named `DB` with a valid database ID and the [migrations directory](migrations/). |
 
 The checked-in configuration points to the project's production resources. For an independent deployment, choose your own Worker name, Firebase project, D1 database and origins. If you change the database name, also update the D1 commands in [package.json](../package.json). Review the hostnames in the [OAuth check](../scripts/check-oauth.mjs) and the [production workflow](../.github/workflows/deploy-pages.yml).
@@ -109,19 +109,21 @@ Readiness requires the `0005_run_library.sql` migration record, the expected tab
 
 ## Build and deploy
 
-The [production workflow](../.github/workflows/deploy-pages.yml) runs on pushes to `main` and manual dispatch. Both jobs use the same 40-character commit SHA. New pushes queue behind an active deployment.
+The [production workflow](../.github/workflows/deploy-pages.yml) runs on pushes to `main` and manual dispatch. All three jobs use the same 40-character commit SHA. New pushes queue behind an active deployment.
 
 | GitHub Actions setting | Location |
 | --- | --- |
 | `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID` | Repository variables containing the public Web App settings. |
 | `CLOUDFLARE_API_TOKEN` | Repository secret with permission to deploy this Worker. |
+| `CLOUDFLARE_PAGES_API_TOKEN` | Optional separate repository secret with Cloudflare Pages edit access for the target account. If absent, the existing deployment token needs that permission. |
 | `CLOUDFLARE_ACCOUNT_ID` | Repository secret or variable for the target account. |
 
 1. **Validate.** The Worker job checks credentials and installs dependencies. `npm run cloudflare:deploy` runs tests, type checking, lint, the security scan, release validation, the production build, the [public bundle audit](../scripts/check-investigation-public-build.mjs), a Wrangler dry run and `npm run auth:check` before publishing.
-2. **Publish the Worker.** Wrangler ships the API and static assets together with `VITE_API_SERVER_URL=same-origin`. The workflow checks the published site and API before starting the Pages job.
-3. **Publish Pages.** The second job builds the client with the Worker origin as its API URL. [Vite](../vite.config.js) derives the asset path from `GITHUB_REPOSITORY`, so a rename takes effect on the next build. The job checks the bundle, deploys the mirror and tests the exact Pages URL including the repository subpath. A failed check marks the job as failed. It does not roll back a published site.
+2. **Publish the Worker.** Wrangler ships the API and static assets together with `VITE_API_SERVER_URL=same-origin`. The workflow checks the published site and API before starting the two independent Pages jobs.
+3. **Publish Cloudflare Pages.** Create the Direct Upload project `tdcase` once in the target account. The job builds with `VITE_BASE_PATH=/` and the Worker API origin, audits the bundle and publishes only `dist` using the locked Wrangler version. Running outside the checkout avoids inheriting the Worker configuration or a preview branch. The smoke test checks the production hostname.
+4. **Publish GitHub Pages.** The mirror job builds the client with the Worker origin as its API URL. [Vite](../vite.config.js) derives the asset path from `GITHUB_REPOSITORY`, so a rename takes effect on the next build. The job checks the bundle, deploys the mirror and tests the exact Pages URL including the repository subpath. A failed check marks the job as failed. It does not roll back a published site.
 
-For a local dry run, use `npm run cloudflare:check`. For a manual Worker release, `npm run cloudflare:deploy` runs the same preflight checks and publishes the Worker. Run the post-deployment checks separately. The Pages mirror has its own deployment job.
+For a local dry run, use `npm run cloudflare:check`. For a manual Worker release, `npm run cloudflare:deploy` runs the same preflight checks and publishes the Worker. Run the post-deployment checks separately. A manual Worker deployment leaves both Pages sites unchanged.
 
 ### Configuration checks
 
@@ -139,6 +141,7 @@ Export `VITE_BUILD_SHA` for the published commit, `VITE_FIREBASE_PROJECT_ID` and
 export SMOKE_API_URL=https://terminal-detective-codex.terminal-detective.workers.dev
 
 SMOKE_TARGET=worker SMOKE_SITE_URL="$SMOKE_API_URL/" node scripts/smoke-production.mjs
+SMOKE_TARGET=pages SMOKE_SITE_URL=https://tdcase.pages.dev/ node scripts/smoke-production.mjs
 SMOKE_TARGET=pages SMOKE_SITE_URL="$PAGE_URL" node scripts/smoke-production.mjs
 ```
 

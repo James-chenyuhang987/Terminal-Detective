@@ -6,6 +6,8 @@
 
 ### 2026-12-22
 
+- 创建 Cloudflare Pages 项目 [tdcase](https://tdcase.pages.dev/)，将短域名加入 Firebase 授权列表和 Worker 跨域配置。新增独立的根路径构建、发布与线上版本检查。保留原 Worker 和 GitHub Pages 入口，三者共用云端档案。README 和双语技术文档同步说明资源路径与本机草稿的区别。1,446 项测试、类型检查、Lint、安全检查、短网址构建、公开资源审计和双登录方式配置检查通过。
+
 - 扩写[前端架构](docs/frontend-architecture.md)和[后端架构](docs/backend-architecture.md)，每篇先列英文全文，再附完整中文译文和独立目录。补充开信抓握、角色步态、现场核验、草稿恢复、登录会话、D1 并发写入和奖励结算细节。新增可在内存 SQLite 运行的核验重放实验，实测重发同一操作后 AP 仍为 19，回合与修订号均未重复增加。文档列出的 492 项测试通过，已核对双语示例、206 处链接及 8 幅流程图和时序图的渲染。
 - 在 README 的技术概览中加入英文[前端架构](docs/frontend-architecture.md)和[后端架构](docs/backend-architecture.md)文档。用页面关系图说明实时渲染与操作流程，用取证时序图说明核验报价、存档写入和断线重试。已检查两张图的渲染及四份英文文档的链接。
 - 仓库改名为 `Terminal-Detective` 后，同步更新克隆命令和 Pages 地址。[发布工作流](.github/workflows/deploy-pages.yml)改用 Vite 从当前仓库名推导 Pages 资源路径，修复旧路径下脚本返回 404 的问题。已在本地模拟新路径构建并验证开信及示例存档，新增仓库改名和站点根路径回归测试。1,445 项测试、类型检查、Lint、安全检查及生产构建通过。

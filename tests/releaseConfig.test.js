@@ -178,7 +178,7 @@ test('release configuration rejects unterminated JSONC comments', () => {
 });
 
 const workflow = readFileSync(new URL('../.github/workflows/deploy-pages.yml', import.meta.url), 'utf8');
-const [workerJob, pagesJob] = workflow.split('\n  deploy-pages:');
+const [workerJob, pagesJob, cloudflarePagesJob] = workflow.split(/\n  deploy-(?:cloudflare-)?pages:/);
 const workerOrigin = 'https://terminal-detective-codex.terminal-detective.workers.dev';
 
 test('Pages follows the repository name after a rename while the Worker stays at the root', () => {
@@ -237,13 +237,32 @@ test('private investigation content audits gate each final browser build before 
     'privacy failure must stop the job before Pages upload');
 });
 
-test('both release gates inherit exact build/config values and cannot mask failures or migrate data', () => {
-  for (const job of [workerJob, pagesJob]) {
+test('Cloudflare Pages publishes an audited root build and checks the exact authorized site', () => {
+  const origin = 'https://tdcase.pages.dev';
+  const production = readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8');
+  const { allowedOrigins } = validateReleaseConfig(production, environment);
+  assert.ok(allowedOrigins.includes(origin));
+  assert.ok(allowedOrigins.includes('https://james-chenyuhang987.github.io'));
+  assert.match(cloudflarePagesJob, /needs: deploy-worker/);
+  assert.match(cloudflarePagesJob, /VITE_BASE_PATH: \/\s/);
+  assert.ok(cloudflarePagesJob.includes(`VITE_API_SERVER_URL: ${workerOrigin}`));
+  const audit = cloudflarePagesJob.indexOf('node scripts/check-investigation-public-build.mjs');
+  const deploy = cloudflarePagesJob.indexOf('pages deploy "$GITHUB_WORKSPACE/dist"');
+  assert.match(cloudflarePagesJob, /npm run build\s+node scripts\/check-investigation-public-build\.mjs/);
+  assert.ok(audit >= 0 && audit < deploy && deploy < cloudflarePagesJob.indexOf('name: Smoke test Cloudflare Pages'));
+  assert.match(cloudflarePagesJob, /--project-name tdcase --commit-hash "\$GITHUB_SHA"/);
+  assert.match(cloudflarePagesJob, /SMOKE_TARGET: pages/);
+  assert.ok(cloudflarePagesJob.includes(`SMOKE_SITE_URL: ${origin}/`));
+  assert.ok(cloudflarePagesJob.includes('SMOKE_API_URL: ${{ env.VITE_API_SERVER_URL }}'));
+});
+
+test('all release gates inherit exact build/config values and cannot mask failures or migrate data', () => {
+  for (const job of [workerJob, pagesJob, cloudflarePagesJob]) {
     assert.ok(job.includes('VITE_BUILD_SHA: ${{ github.sha }}'));
     assert.ok(job.includes('VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}'));
     assert.match(job, /VITE_APP_ID: terminal-detective/);
   }
-  assert.equal((workflow.match(/run: node scripts\/smoke-production\.mjs/g) || []).length, 2);
+  assert.equal((workflow.match(/run: node scripts\/smoke-production\.mjs/g) || []).length, 3);
   assert.doesNotMatch(workflow, /continue-on-error|always\(\)|\|\|\s*true|grep -E|curl --fail-with-body|d1 migrations|cloudflare:d1:remote/);
   const { scripts } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
   assert.equal(scripts['cloudflare:deploy'], 'npm test && npm run typecheck && npm run lint && npm run security:check && npm run cloudflare:check && npm run auth:check && wrangler deploy');

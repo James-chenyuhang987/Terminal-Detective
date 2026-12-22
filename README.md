@@ -2,7 +2,7 @@
 
 Solve eight cyberpunk mysteries in a 3D browser game available in English and Simplified Chinese.
 
-**[Play](https://terminal-detective-codex.terminal-detective.workers.dev/)** · [Preview without signing in](https://terminal-detective-codex.terminal-detective.workers.dev/?preview=landing) · [Pages mirror](https://james-chenyuhang987.github.io/Terminal-Detective/)
+**[Play on tdcase.pages.dev](https://tdcase.pages.dev/)** · [Preview without signing in](https://tdcase.pages.dev/?preview=landing) · [Original site](https://terminal-detective-codex.terminal-detective.workers.dev/) · [GitHub Pages mirror](https://james-chenyuhang987.github.io/Terminal-Detective/)
 
 ![Terminal Detective home screen. A detective reaches for a sealed letter under a green lamp as rain runs down the office window.](docs/images/terminal-detective-home.jpg)
 
@@ -14,7 +14,7 @@ In 2157, Victor Zhao is found dead in his data center on the 47th floor. Three v
 
 Open the letter on the desk, browse the scene photos or study the map on the evidence board. The **preview** includes the opening sequence and a read-only library of sample saves. Select **EN** in the lower-right corner to switch to English.
 
-Sign in with **Google** or **GitHub** to take a case and save your progress. Both game sites use the same backend. Use the same account on each device to find your investigations.
+Sign in with **Google** or **GitHub** to take a case and save your progress. All three sites share the same cloud saves. Sign in with the same account on the new site. Unsubmitted drafts and pending requests stay in the original browser and site. Confirm any pending action there before switching.
 
 ## How to investigate
 
