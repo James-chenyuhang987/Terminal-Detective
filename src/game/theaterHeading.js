@@ -1,7 +1,7 @@
 import { MAX_FRAME_DELTA } from './theaterWorld.js';
 
-export const MAX_HEADING_SPEED = Math.PI * 4; // 720 degrees/second.
-export const MAX_HEADING_ACCELERATION = Math.PI * 80 / 3; // 4800 degrees/second².
+export const MAX_HEADING_SPEED = Math.PI * 34 / 9; // 680 degrees/second.
+export const MAX_HEADING_ACCELERATION = Math.PI * 220 / 9; // 4400 degrees/second².
 const HEADING_RESPONSE = 20;
 const MAX_HEADING_STEP = 1 / 240;
 

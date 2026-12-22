@@ -34,23 +34,28 @@ function addPitch(joint, radians) {
   }
 }
 
-function updateSprintArms(state, speed, sprinting, phase, delta) {
+function updateLocomotionArms(state, speed, sprinting, surveyWalk, phase, delta) {
   const target = sprinting ? Math.min(1, Math.max(0, (speed - WALK_SPEED) / (SPRINT_SPEED - WALK_SPEED))) : 0;
   // Carry the rate of elbow flexion through sprint release and quick
   // re-presses. A first-order fade would straighten the arm on frame one.
   const weight = advancePoseBlend(state.sprint, target, 22, delta);
-  if (!weight) return;
+  const walkTarget = !sprinting && !surveyWalk && Number.isFinite(phase) ? Math.min(1, speed / WALK_SPEED) : 0;
+  const walkWeight = advancePoseBlend(state.walkArms, walkTarget, 16, delta);
+  if (!weight && !walkWeight) return 0;
   // Follow the shoulders through the last fraction of a stride.
-  const swing = Math.cos(2 * Math.PI * phase - .20);
+  const swing = Math.cos(2 * Math.PI * (phase ?? 0) - .20);
   for (const arm of state.arms) {
     const stride = swing * arm.side;
     const flex = (-.55 + .10 * stride) * weight;
-    addPitch(arm.upper, (.12 + .12 * stride) * weight);
+    // The authored walk already swings the elbow behind the body on this beat.
+    // A small, speed-weighted extension remains in the same stride direction.
+    addPitch(arm.upper, (.12 + .12 * stride) * weight + .025 * stride * walkWeight);
     addPitch(arm.forearm, flex);
     addPitch(arm.elbow, flex * .5);
   }
   state.armsApplied = true;
-  state.needsUpdate ||= weight !== target;
+  state.needsUpdate ||= weight !== target || walkWeight !== walkTarget;
+  return walkWeight;
 }
 
 /** Per-clone joint offsets; the loaded rig, clips and geometry remain immutable. */
@@ -75,7 +80,7 @@ export function createSecondaryMotion(model) {
   return {
     model,
     survey: createSurveyMotion(model),
-    arms: sprintArms(model), sprint: createPoseBlend(), armsApplied: false,
+    arms: sprintArms(model), sprint: createPoseBlend(), walkArms: createPoseBlend(), armsApplied: false,
     parts: profiles.map(([name, response, x, y, z]) => ({
       name, bone: findBone(model, name), response, axes: [x, y, z],
       strideSide: name === 'CoatTip.L' ? 1 : name === 'CoatTip.R' ? -1 : 0,
@@ -118,6 +123,7 @@ function clearSecondaryMotion(state, speed, releaseGaze = false) {
   state.filteredSpeed = speed;
   state.previousGaitPhase = null;
   state.sprint.weight = state.sprint.velocity = 0;
+  state.walkArms.weight = state.walkArms.velocity = 0;
   state.resumePending = false;
   state.needsUpdate = false;
 }
@@ -198,7 +204,8 @@ export function updateSecondaryMotion(state, rawDelta, {
     ? .045 * Math.min(currentSpeed / WALK_SPEED, 2) ** 2 * Math.sin(2 * Math.PI * phase - phaseStep * .5 + .65) : 0;
   state.previousGaitPhase = phase;
   state.needsUpdate = Math.abs(currentSpeed - state.filteredSpeed) > .0001;
-  updateSprintArms(state, currentSpeed, sprinting, Number.isFinite(gaitPhase) ? gaitPhase : 0, delta);
+  const walkWeight = updateLocomotionArms(state, currentSpeed, sprinting, surveyWalk, phase, delta);
+  const chestCounterRotation = phase === null ? 0 : -.022 * Math.sin(2 * Math.PI * phase - phaseStep * .5) * walkWeight;
   state.model.updateWorldMatrix(true, true);
   if (state.head) state.head.getWorldQuaternion(state.headWorld);
   let stabilizeHead = false;
@@ -207,7 +214,8 @@ export function updateSecondaryMotion(state, rawDelta, {
       const axis = AXES[index];
       const weights = part.axes[index];
       const target = weights[0] * acceleration + weights[1] * turn + weights[2] * corner
-        + (axis === 'x' ? part.strideSide * stride : 0);
+        + (axis === 'x' ? part.strideSide * stride : 0)
+        + (part.name === 'Chest' && axis === 'y' ? chestCounterRotation : 0);
       spring(part, axis, target, delta);
     }
     if (part.velocity.lengthSq() > VELOCITY_EPSILON ** 2) state.needsUpdate = true;

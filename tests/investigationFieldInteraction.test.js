@@ -445,7 +445,9 @@ test('route guidance marks the accessible first hop and clicking it submits only
     assert.equal(next[0].props.disabled, false);
     assert.equal(button(tree, 'Locked').props.disabled, true);
     assert.deepEqual(commands, [], 'route suggestions cannot move the player');
-    next[0].props.onClick();
+    const shortcut = button(tree, lang === 'zh' ? '前往下一站 Hall' : 'Travel to next room Hall');
+    assert.equal(shortcut.props.disabled, false);
+    shortcut.props.onClick();
     await flush();
     assert.deepEqual(commands, [{ type: 'travel', zone_id: 'hall' }]);
     props.gameState.current_zone = 'hall';

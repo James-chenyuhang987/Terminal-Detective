@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import NPCStatement from '@/components/game/theater/NPCStatement';
 import { useLang } from '@/lib/lang.jsx';
 import { EmotionBadge } from '@/components/game/InterrogationHints';
@@ -7,7 +7,7 @@ import { AGENT_STAMINA_INVESTIGATION_COST, AGENT_STAMINA_RECOVERY_PER_TURN, canA
 import { getRejectedReportPenalty } from '@/game/caseEvaluation';
 import Icon, { IconText } from '@/components/ui/Icon';
 import { noirColor } from '@/components/ui/palette';
-import { REPORT_DIMENSIONS, reportEvidenceIds } from '@/game/investigationChoices.js';
+import { REPORT_DIMENSIONS, reportEvidenceIds, localizedInvestigationText } from '@/game/investigationChoices.js';
 import EvidenceReference from './EvidenceReference';
 import InterviewHistory from './InterviewHistory.jsx';
 import EvidenceReportReview, { EvidenceRoleDisclosure } from './EvidenceReportExplanation.jsx';
@@ -123,111 +123,185 @@ export function NPCDialogBox({ npc, dialogue, packs, executorId, onExecutorChang
   );
 }
 
-export function StructuredReportPanel({ options, value, onChange, onSubmit, onCancel, isProcessing, judgeResult, error = null, investigationVersion = 1, actionPoints = 0,
-  knownClues = [], evidenceSources = {}, expertNotes = {}, draftStatus }) {
+export function StructuredReportPanel({ options, value, onChange, onSubmit, onCancel, isProcessing, judgeResult, error = null,
+  investigationVersion = 1, actionPoints = 0, knownClues = [], evidenceSources = {}, expertNotes = {}, draftStatus }) {
   const { lang } = useLang();
   const zh = lang === 'zh';
+  const grouped = investigationVersion === 2;
+  const fields = [
+    { key: 'conclusionId', label: zh ? '核心结论' : 'Core conclusion', short: zh ? '机会' : 'Opportunity', choices: options?.conclusions || [] },
+    { key: 'methodId', label: zh ? '作案方式 / 事件性质' : 'Method / event nature', short: zh ? '手段' : 'Method', choices: options?.methods || [] },
+    { key: 'motiveId', label: zh ? '动机' : 'Motive', short: zh ? '动机' : 'Motive', choices: options?.motives || [] },
+    { key: 'timelineId', label: zh ? '关键时间线' : 'Key timeline', short: zh ? '时间线' : 'Timeline', choices: options?.timelines || [] },
+  ];
+  const attachments = index => grouped
+    ? value.evidenceByDimension?.[REPORT_DIMENSIONS[index]] || []
+    : value.evidenceIds || [];
+  const availableEvidence = options?.availableEvidence || [];
+  const evidenceById = new Map(knownClues.map(clue => [clue.clue_id, clue]));
+  const evidenceRoles = new Map(grouped && Array.isArray(options?.evidence_roles)
+    ? options.evidence_roles.map(entry => [entry.clue_id, entry]) : []);
+  const choiceLabel = field => field.choices.find(choice => choice.id === value[field.key])?.label;
+  const done = fields.map((field, index) => Boolean(value[field.key]) && (!grouped || attachments(index).length > 0));
+  const firstIncomplete = done.indexOf(false);
+  const complete = firstIncomplete === -1 && (grouped || attachments(0).length > 0);
+  const [step, setStep] = useState(() => firstIncomplete === -1 ? fields.length : firstIncomplete);
+  const [evidenceQuery, setEvidenceQuery] = useState('');
+  const [filter, setFilter] = useState('all');
+  const headingId = useId();
+  const reportBodyRef = useRef(null);
+  const review = step === fields.length;
+  const field = fields[step];
+  const dimension = REPORT_DIMENSIONS[step];
+  const showEvidence = grouped ? !review : review;
+  const selected = attachments(step);
+  const blocked = isProcessing || judgeResult?.is_passed === true;
+  const changeStep = index => {
+    setStep(index);
+    setEvidenceQuery('');
+    setFilter('all');
+    if (reportBodyRef.current) reportBodyRef.current.scrollTop = 0;
+  };
+  const otherSteps = id => grouped ? REPORT_DIMENSIONS.flatMap((key, index) =>
+    key !== dimension && value.evidenceByDimension?.[key]?.includes(id) ? [fields[index].short] : []) : [];
+  const recordText = (clue, key) => localizedInvestigationText((lang === 'en' && clue?.[key + '_en']) || clue?.[key], lang);
+  const query = evidenceQuery.normalize('NFKC').trim().toLocaleLowerCase();
+  const visibleEvidence = availableEvidence.filter(item => {
+    const clue = evidenceById.get(item.id);
+    const matches = [item.label, recordText(clue, 'description'), localizedInvestigationText(evidenceSources[item.id], lang),
+      localizedInvestigationText(expertNotes[item.id], lang)]
+      .filter(Boolean).join(' ').normalize('NFKC').toLocaleLowerCase().includes(query);
+    return matches && (filter === 'all' || (filter === 'selected' ? selected.includes(item.id) : otherSteps(item.id).length > 0));
+  });
+  const toggleEvidence = id => {
+    if (blocked || !availableEvidence.some(item => item.id === id)) return;
+    const next = selected.includes(id) ? selected.filter(item => item !== id) : [...selected, id];
+    if (grouped) {
+      const evidenceByDimension = { ...value.evidenceByDimension, [dimension]: next };
+      onChange({ ...value, evidenceByDimension, evidenceIds: reportEvidenceIds(evidenceByDimension) });
+    } else if (next.length <= 4) onChange({ ...value, evidenceIds: next });
+  };
+  const missing = grouped ? (judgeResult?.missing_dimensions || []).filter(key => REPORT_DIMENSIONS.includes(key)) : [];
   const rejectionPenalty = getRejectedReportPenalty({ action_points_left: actionPoints });
-  const reportPolicy = investigationVersion === 2 && options?.report_policy?.balance_revision === 2 ? options.report_policy : null;
-  const evidencePenalty = reportPolicy?.evidence_rejection_penalty || rejectionPenalty;
-  const subsequentEvidencePenalty = reportPolicy?.evidence_rejection_penalty_after_correction
-    || (reportPolicy?.evidence_correction_available ? null : evidencePenalty);
-  const conclusionPenalty = reportPolicy?.conclusion_rejection_penalty || rejectionPenalty;
+  const policy = grouped && options?.report_policy?.balance_revision === 2 ? options.report_policy : null;
+  const laterPenalty = policy?.evidence_rejection_penalty_after_correction || policy?.evidence_rejection_penalty || rejectionPenalty;
   const penaltyText = penalty => zh
     ? `${penalty.apLoss} AP、信誉 −${penalty.reputationLoss}、混乱 +${penalty.confusionIncrease}%`
     : `${penalty.apLoss} AP, reputation −${penalty.reputationLoss}, confusion +${penalty.confusionIncrease}%`;
-  const correctionCostText = subsequentEvidencePenalty ? (zh
-    ? `额度用完后，仅附件不足的驳回代价：${penaltyText(subsequentEvidencePenalty)}。`
-    : `After this allowance is used, an attachment-only rejection costs ${penaltyText(subsequentEvidencePenalty)}. `) : (zh
-      ? '额度用完后，附件不足的代价会在再次提交前显示。'
-      : 'After the allowance is used, the attachment-only cost will be shown before another submission. ');
-  const evidenceEditorId = useId();
-  const [expandedDimension, setExpandedDimension] = useState(() =>
-    REPORT_DIMENSIONS.find(key => !value.evidenceByDimension?.[key]?.length) || null);
-  const [evidenceQuery, setEvidenceQuery] = useState('');
-  const evidenceById = new Map(knownClues.map(clue => [clue.clue_id, clue]));
-  const evidenceRoles = investigationVersion === 2 && Array.isArray(options?.evidence_roles)
-    ? new Map(options.evidence_roles.map(entry => [entry.clue_id, entry])) : null;
-  const normalizedQuery = evidenceQuery.normalize('NFKC').trim().toLocaleLowerCase();
-  const visibleEvidence = (options?.availableEvidence || []).filter(item =>
-    [item.label, evidenceById.get(item.id)?.description, evidenceSources[item.id], expertNotes[item.id]]
-      .filter(Boolean).join(' ').normalize('NFKC').toLocaleLowerCase().includes(normalizedQuery));
-  const fields = useMemo(() => [
-    ['conclusionId', zh ? '核心结论' : 'CORE CONCLUSION', options?.conclusions || []],
-    ['methodId', zh ? '作案方式 / 事件性质' : 'METHOD / EVENT NATURE', options?.methods || []],
-    ['motiveId', zh ? '动机' : 'MOTIVE', options?.motives || []],
-    ['timelineId', zh ? '关键时间线' : 'KEY TIMELINE', options?.timelines || []],
-  ], [options, zh]);
-  const toggleEvidence = (id) => {
-    const current = value.evidenceIds || [];
-    if (current.includes(id)) onChange({ ...value, evidenceIds: current.filter(item => item !== id) });
-    else if (current.length < 4) onChange({ ...value, evidenceIds: [...current, id] });
-  };
-  const toggleDimension = (dimension, id) => {
-    const current = value.evidenceByDimension?.[dimension] || [];
-    const next = current.includes(id) ? current.filter(item => item !== id) : [...current, id];
-    const evidenceByDimension = { ...value.evidenceByDimension, [dimension]: next };
-    onChange({ ...value, evidenceByDimension, evidenceIds: reportEvidenceIds(evidenceByDimension) });
-  };
-  const dimensionLabels = zh ? { opportunity: '机会', method: '手段', motive: '动机', timeline: '时间线' }
-    : { opportunity: 'Opportunity', method: 'Method', motive: 'Motive', timeline: 'Timeline' };
-  const complete = fields.every(([key]) => value[key]) && (investigationVersion === 2
-    ? REPORT_DIMENSIONS.every(key => value.evidenceByDimension?.[key]?.length) : (value.evidenceIds?.length || 0) >= 1);
-  return (
-    <section className={`td-structured-report${investigationVersion === 2 ? ' td-structured-report-v2' : ''}`} data-onboarding-target="structured-report">
-      <header><div><small>{zh ? '结构化结案报告' : 'STRUCTURED CASE REPORT'}</small><h3>{zh ? '用已经发现的证据重建案件' : 'RECONSTRUCT THE CASE FROM DISCOVERED EVIDENCE'}</h3></div><button type="button" onClick={onCancel} aria-label={zh ? '关闭结案报告' : 'Close case report'} title={zh ? '关闭' : 'Close'}><Icon name="close" size={18} /></button></header>
-      {error && <div className="td-report-error" role="alert"><Icon name="warning" /> {error}</div>}
-      {draftStatus && <p className="td-report-draft-note" role="status">{draftStatus === 'memory'
-        ? (zh ? '草稿暂存在当前页面，浏览器未允许保存；刷新后可能丢失。尚未提交。' : 'Draft kept on this page; browser storage is unavailable, so a refresh may lose it. Not submitted.')
-        : (zh ? '草稿按调查自动保存在本机浏览器，关闭后可恢复，不跨设备同步。尚未提交，不代表结论已经核实。' : 'Draft autosaves for this investigation in this browser and survives closing. It does not sync between devices. Not submitted; conclusions are not yet verified.')}</p>}
-      {!options ? <div className="td-report-loading">{zh ? '正在读取合法报告选项…' : 'LOADING LEGAL REPORT OPTIONS…'}</div> : <>
-        {investigationVersion === 2 && <p role="note">{reportPolicy ? (zh
-          ? `通过：不消耗 AP。免费补正剩余 ${reportPolicy.evidence_correction_available ? 1 : 0} 次：四项结论均正确、仅附件不足时，本案首次可免费修正，不扣 AP、信誉或混乱。${correctionCostText}结论错误的驳回代价：${penaltyText(conclusionPenalty)}。首次错误指控还可能额外损失 4 信誉或增加 3% 混乱。驳回后仍可修正报告。`
-          : `Accepted: no AP cost. Free correction remaining: ${reportPolicy.evidence_correction_available ? 1 : 0}. When all four conclusions are correct and only attachments are insufficient, the first such revision in this case is free, with no AP, reputation or confusion penalty. ${correctionCostText}Incorrect conclusions cost ${penaltyText(conclusionPenalty)}. First unsupported accusations can additionally cost 4 reputation or add 3% confusion. Rejected reports remain revisable.`) : (zh
-            ? `通过：不消耗 AP。驳回：${penaltyText(rejectionPenalty)}。首次错误指控还可能额外损失 4 信誉或增加 3% 混乱。驳回后仍可修正报告。`
-            : `Accepted: no AP cost. Rejected: ${penaltyText(rejectionPenalty)}. First unsupported accusations can additionally cost 4 reputation or add 3% confusion. Rejected reports remain revisable.`)}</p>}
-        <div className="td-report-fields">
-          {fields.map(([key, label, choices]) => <label key={key}><span>{label}</span><select aria-label={label} value={value[key] || ''} onChange={event => onChange({ ...value, [key]: event.target.value })} disabled={isProcessing}><option value="">{zh ? '请选择…' : 'SELECT…'}</option>{choices.map(choice => <option key={choice.id} value={choice.id}>{choice.label}</option>)}</select></label>)}
-        </div>
-        {investigationVersion === 2 && <label className="td-report-evidence-search">{zh ? '查找已发现证据' : 'Find discovered evidence'}<input type="search" value={evidenceQuery} onChange={event => setEvidenceQuery(event.target.value)} placeholder={zh ? '搜索名称、原文或来源' : 'Search names, records or sources'} /></label>}
-        {evidenceRoles?.size > 0 && <p className="td-report-role-note">{zh ? '展开“材料作用”可核对已发现材料在本组的用途；具体用途不等于证据链已完整，结论仍由系统在提交时校验。' : 'Expand “Material role” to review how a discovered record relates to this group. A role does not mean the support chain is complete; the system checks the conclusions on submission.'}</p>}
-        {investigationVersion === 2 ? <div className="td-dimension-evidence">{REPORT_DIMENSIONS.map(key => {
-          const selected = value.evidenceByDimension?.[key] || [];
-          const selectedNames = (options.availableEvidence || []).filter(item => selected.includes(item.id)).map(item => item.label);
-          const expanded = expandedDimension === key;
-          const editorId = `${evidenceEditorId}-${key}`;
-          return <fieldset key={key}>
-            <legend>{dimensionLabels[key]}</legend>
-            {options.dimension_guidance?.[key] && <p className="td-evidence-guidance">{options.dimension_guidance[key]}</p>}
-            <p className="td-evidence-selection"><strong>{zh ? `已选 ${selected.length} 条` : `Selected: ${selected.length}`}</strong><span>{selectedNames.length ? selectedNames.join(zh ? '、' : '; ') : (zh ? '尚未附上证据' : 'No evidence attached')}</span></p>
-            {evidenceRoles && <div className="td-report-attached-roles">{(options.availableEvidence || []).filter(item => selected.includes(item.id)).map(item => <EvidenceRoleDisclosure key={item.id} entry={evidenceRoles.get(item.id)} dimension={key} label={item.label} lang={lang} />)}</div>}
-            <button type="button" className="td-evidence-edit-toggle" aria-expanded={expanded} aria-controls={editorId} disabled={isProcessing} onClick={() => setExpandedDimension(current => current === key ? null : key)}>{expanded ? (zh ? '收起选择' : 'Collapse choices') : (zh ? '编辑证据' : 'Edit evidence')} · {dimensionLabels[key]}</button>
-            <div id={editorId} className="td-evidence-options" hidden={!expanded}>{visibleEvidence.map(item => <div key={item.id} className="td-report-evidence-record"><button type="button" aria-pressed={selected.includes(item.id)} aria-label={`${selected.includes(item.id) ? (zh ? '移除' : 'Remove') : (zh ? '附上' : 'Attach')} · ${dimensionLabels[key]} · ${item.label}`} className={selected.includes(item.id) ? 'is-selected' : ''} onClick={() => toggleDimension(key, item.id)} disabled={isProcessing}><Icon name="search" /> {item.label}</button><EvidenceReference clue={evidenceById.get(item.id)} sourceLabel={evidenceSources[item.id]} expertNote={expertNotes[item.id]} />{evidenceRoles && !selected.includes(item.id) && <EvidenceRoleDisclosure entry={evidenceRoles.get(item.id)} dimension={key} label={item.label} lang={lang} />}</div>)}{visibleEvidence.length === 0 && <p>{zh ? '没有匹配记录，可换一个词或清空搜索。' : 'No matching records. Try another term or clear the search.'}</p>}</div>
-          </fieldset>;
-        })}</div> : <div className="td-report-evidence"><header><span>{zh ? '支持证据（选择 2–4 条可获得更高评价）' : 'SUPPORTING EVIDENCE (SELECT 2–4 FOR A STRONGER GRADE)'}</span><b>{value.evidenceIds?.length || 0}/4</b></header><div>{(options.availableEvidence || []).map(item => <button type="button" key={item.id} className={value.evidenceIds?.includes(item.id) ? 'is-selected' : ''} onClick={() => toggleEvidence(item.id)} disabled={isProcessing || (!value.evidenceIds?.includes(item.id) && value.evidenceIds?.length >= 4)}><Icon name="search" /> {item.label}</button>)}</div></div>}
-        <p>{investigationVersion === 2 ? (zh ? '四项结论和各环节证据成立可结案；完成专属核验、排除两种替代解释和取得独立旁证依次提升评价。证据不足可补充后再提交。' : 'Support all four conclusions to close the case. Reconstruction, excluding two alternatives and independent corroboration improve the grade. An incomplete report can be revised.') : (zh ? '事实贴近度只用于战术选择；最终评价由受保护的案件规则和你提交的证据共同决定。' : 'Alignment guides tactics; the final grade is determined by protected case rules and your submitted evidence.')}</p>
-        <footer><button type="button" onClick={onCancel} disabled={isProcessing}>{zh ? '取消' : 'CANCEL'}</button><button type="button" onClick={onSubmit} disabled={isProcessing || !complete}>{isProcessing ? (zh ? '校验中…' : 'VALIDATING…') : (zh ? '提交结案报告' : 'SUBMIT CASE REPORT')}</button></footer>
-      </>}
-      {judgeResult && <JudgeResult result={judgeResult} />}
-      {investigationVersion === 2 && <EvidenceReportReview review={judgeResult?.evidence_review}
-        knownClues={knownClues} lang={lang} isPassed={judgeResult?.is_passed === true}
-        sources={evidenceSources} expertNotes={expertNotes} />}
-    </section>
-  );
-}
+  const rejectionCost = penaltyText(policy?.conclusion_rejection_penalty || rejectionPenalty);
 
-export function JudgeResult({ result }) {
-  const { t } = useLang();
-  const scoreColors = { S: '#8aaa91', A: '#709f9a', B: '#c19a63', C: '#c19a63', D: '#c77c78' };
-  const color = noirColor(scoreColors[result.score] || '#ffffff');
-  return (
-    <div className="mt-3 p-3 rounded border" style={{ borderColor: `${color}50`, backgroundColor: `${color}10` }}>
-      <div className="flex items-center gap-3 mb-2">
-        <div className="text-3xl font-bold" style={{ color }}>{result.score}</div>
-        <div className="text-xs" style={{ color }}><IconText text={result.is_passed ? t.caseClosedTag : t.reportRejectedTag} /></div>
-      </div>
-      <div className="text-xs" style={{ color: `${color}cc` }}>{result.critique}</div>
-      {result.wrong_outcome && <p className="text-xs mt-2">{result.wrong_outcome}</p>}
+  return <section className="td-structured-report td-report-workbench" data-onboarding-target="structured-report" aria-label={zh ? '结案推理工作台' : 'Case report workbench'}>
+    <header>
+      <div><small>{zh ? '调查档案 / 结案报告' : 'CASE FILE / FINAL REPORT'}</small><h3>{zh ? '重建案情' : 'Reconstruct the case'}</h3></div>
+      <button type="button" onClick={onCancel} aria-label={zh ? '关闭结案报告' : 'Close case report'}><Icon name="close" size={18} /></button>
+    </header>
+    <div className="td-report-status">
+      <span>{judgeResult?.is_passed ? (zh ? '已结案' : 'Case closed') : (zh ? '待提交草稿' : 'Draft awaiting submission')}</span>
+      <span role="status">{draftStatus === 'memory'
+        ? (zh ? '仅暂存于当前页面，刷新可能丢失' : 'Kept on this page. A refresh may lose it.')
+        : draftStatus === 'saved' ? (zh ? '已自动保存于本机浏览器 · 可恢复' : 'Autosaved in this browser · recoverable')
+          : draftStatus === 'empty' ? (zh ? '编辑时自动保存于本机' : 'Edits autosave in this browser') : null}</span>
+      {judgeResult && !judgeResult.is_passed && <span className="td-report-status-rejected">{zh ? '上次提交未通过' : 'Last submission rejected'}</span>}
+      <strong>AP {actionPoints}</strong>
     </div>
-  );
+    {!options ? <>{error && <div className="td-report-error" role="alert">{error}</div>}<p className="td-report-loading">{zh ? '正在读取合法报告选项…' : 'Loading report options…'}</p></> : <>
+      <nav className="td-report-steps" aria-label={zh ? '推理步骤' : 'Reasoning steps'}>
+        {fields.map((item, index) => <button key={item.key} type="button" aria-current={step === index ? 'step' : undefined}
+          onClick={() => changeStep(index)}><span aria-hidden="true">{index + 1}</span><strong>{item.short}</strong><small>{done[index] ? (zh ? '✓ 已填写' : '✓ Filled') : (zh ? '待填写' : 'Incomplete')}</small></button>)}
+        <button type="button" aria-current={review ? 'step' : undefined} onClick={() => changeStep(fields.length)}><span aria-hidden="true">5</span><strong>{zh ? '复核提交' : 'Review'}</strong><small>{done.filter(Boolean).length}/4</small></button>
+      </nav>
+      <div ref={reportBodyRef} className="td-report-body">
+        {error && <div className="td-report-error" role="alert"><Icon name="warning" /> {error}</div>}
+        {judgeResult && <section className={`td-report-verdict${judgeResult.is_passed ? ' is-passed' : ''}`} role="status">
+          <strong>{judgeResult.is_passed ? (zh ? '报告通过 · 已结案' : 'Report accepted · Case closed') : (zh ? '上次提交未通过 · 草稿可继续修改' : 'Last submission rejected · Draft is editable')}</strong>
+          <p>{judgeResult.critique}</p>
+          {judgeResult.wrong_outcome && <p>{judgeResult.wrong_outcome}</p>}
+          {judgeResult.penalty && <p>{zh ? '本次驳回代价 ' : 'Rejection cost '}{penaltyText(judgeResult.penalty)}</p>}
+          {missing.length > 0 && <div className="td-report-revise"><span>{zh ? '请复核这些环节' : 'Revisit these dimensions'}</span>{missing.map(key => {
+            const index = REPORT_DIMENSIONS.indexOf(key);
+            return <button type="button" key={key} onClick={() => changeStep(index)}>{fields[index].short} →</button>;
+          })}</div>}
+          {!judgeResult.is_passed && <p>{zh ? '核对结论与证据原文，必要时返回现场补充材料，再提交复核。' : 'Review conclusions and original records, return to the scene for more evidence if needed, and resubmit.'}</p>}
+          {grouped && judgeResult.evidence_review && <details><summary>{zh ? '查看上次提交的证据审查' : 'Review the last submitted evidence'}</summary>
+            <EvidenceReportReview review={judgeResult.evidence_review} knownClues={knownClues} lang={lang} isPassed={judgeResult.is_passed === true}
+              sources={evidenceSources} expertNotes={expertNotes} /></details>}
+        </section>}
+        {grouped && <details className="td-report-cost"><summary>{policy?.evidence_correction_available
+          ? (zh ? '免费补正剩余 1 次' : 'Free correction remaining: 1')
+          : policy ? (zh ? '免费补正剩余 0 次' : 'Free correction remaining: 0') : (zh ? '提交代价' : 'Submission costs')} · {zh ? '结论驳回 ' : 'Incorrect conclusions: '}{rejectionCost}</summary>
+          <p>{zh ? '通过：不消耗 AP。' : 'Accepted: no AP cost.'} {policy && (zh
+            ? `四项结论均正确、仅附件不足时首次免费补正。额度用完后，仅附件不足的驳回代价：${penaltyText(laterPenalty)}。`
+            : `The first revision is free when all four conclusions are correct and only attachments are insufficient. After this allowance, an attachment-only rejection costs ${penaltyText(laterPenalty)}.`)}
+            {zh ? `结论错误的驳回：${rejectionCost}。首次错误指控还可能额外损失 4 信誉或增加 3% 混乱。`
+              : `Rejected: ${rejectionCost} for incorrect conclusions. First unsupported accusations can additionally cost 4 reputation or add 3% confusion.`}</p>
+        </details>}
+        {!review && <div className={`td-report-workspace${showEvidence ? '' : ' is-legacy'}`}>
+          <div className="td-report-claim" aria-labelledby={headingId}>
+            <header><small>{zh ? `推理 ${step + 1} / 4` : `REASONING ${step + 1} / 4`}</small><h4 id={headingId}>{field.label}</h4></header>
+            {grouped && options.dimension_guidance?.[dimension] && <p className="td-report-guidance">{options.dimension_guidance[dimension]}</p>}
+            <div className="td-report-choices" role="group" aria-label={field.label}>
+              {field.choices.map(choice => <button type="button" key={choice.id} aria-pressed={value[field.key] === choice.id} disabled={blocked}
+                onClick={() => onChange({ ...value, [field.key]: choice.id })}><span aria-hidden="true">{value[field.key] === choice.id ? '✓' : '○'}</span>{choice.label}</button>)}
+              {!field.choices.length && <p>{zh ? '暂无可用结论' : 'No conclusions available'}</p>}
+            </div>
+          </div>
+          {showEvidence && <div className="td-report-attachments">
+            <header><h4>{zh ? '本环节已附证据' : 'Evidence attached to this step'}</h4><b>{selected.length}</b></header>
+            {selected.length ? <ul>{selected.map(id => {
+              const item = availableEvidence.find(entry => entry.id === id);
+              return <li key={id}><span>{item?.label || id}</span><button type="button" disabled={blocked || !item}
+                aria-label={`${zh ? '移除' : 'Remove'} · ${item?.label || id}`} onClick={() => toggleEvidence(id)}>×</button></li>;
+            })}</ul> : <p>{zh ? '从证据档案中附上支持本环节的材料。' : 'Attach supporting records from the evidence archive.'}</p>}
+          </div>}
+        </div>}
+        {review && <section className="td-report-review" aria-labelledby={headingId}>
+          <h4 id={headingId}>{zh ? '提交前复核' : 'Review before submitting'}</h4>
+          <p>{complete ? (zh ? '所需字段已填写，可以提交系统校验。' : 'Required fields are filled. Submit for validation.')
+            : (zh ? '请补齐下列未填写的结论或证据。' : 'Complete the missing conclusions or attachments.')}</p>
+          {fields.map((item, index) => <article key={item.key}><div><small>{item.label} · {done[index] ? (zh ? '已填写' : 'Filled') : (zh ? '待补齐' : 'Incomplete')}</small>
+            <p>{choiceLabel(item) || (zh ? '尚未选择结论' : 'No conclusion selected')}</p>
+            {grouped && <p>{attachments(index).length ? availableEvidence.filter(record => attachments(index).includes(record.id)).map(record => record.label).join(zh ? '、' : ', ')
+              : (zh ? '尚未附证据' : 'No evidence attached')}</p>}</div>
+            <button type="button" onClick={() => changeStep(index)}>{zh ? '修改' : 'Edit'}</button></article>)}
+          {grouped ? <p>{zh ? '四项结论和各环节证据成立可结案。专属核验、排除替代解释及独立旁证可提升评价。' : 'Support all four conclusions to close the case. Reconstruction, exclusion of alternatives and corroboration improve the grade.'}</p>
+            : <p>{zh ? '支持证据（选择 2–4 条可获得更高评价）。事实贴近度只用于战术选择；最终评价由案件规则和提交的证据共同决定。' : 'Supporting evidence (select 2–4 for a stronger grade). Alignment guides tactics; case rules and submitted evidence determine the final grade.'}</p>}
+        </section>}
+        {showEvidence && <section className="td-report-bank" aria-label={zh ? '已发现证据档案' : 'Discovered evidence archive'}>
+          <header><h4>{zh ? '证据档案' : 'Evidence archive'}</h4><span>{grouped ? availableEvidence.length : `${selected.length}/4`}</span></header>
+          <label className="td-report-evidence-search">{zh ? '查找已发现证据' : 'Find discovered evidence'}
+            <input type="search" value={evidenceQuery} onChange={event => setEvidenceQuery(event.target.value)} placeholder={zh ? '名称、原文或来源' : 'Name, record or source'} /></label>
+          <div className="td-report-filters" role="group" aria-label={zh ? '筛选证据' : 'Filter evidence'}>
+            {(grouped ? ['all', 'selected', 'reused'] : ['all', 'selected']).map(key => <button key={key} type="button"
+              aria-pressed={filter === key} onClick={() => setFilter(key)}>{(zh ? { all: '全部', selected: '本环节已附', reused: '其他环节已附' }
+                : { all: 'All', selected: 'Attached here', reused: 'Attached elsewhere' })[key]}</button>)}
+          </div>
+          {evidenceRoles.size > 0 && <p className="td-report-role-note">{zh ? '展开材料作用，核对其与本环节的关系。用途不等于证据链已完整。' : 'Expand material roles to review this dimension. A role does not mean the support chain is complete.'}</p>}
+          <div className="td-report-records">{visibleEvidence.map(item => {
+            const attached = selected.includes(item.id);
+            const clue = evidenceById.get(item.id);
+            const uses = otherSteps(item.id);
+            const source = localizedInvestigationText(evidenceSources[item.id], lang);
+            return <div key={item.id} className="td-report-evidence-record" data-attached={attached}>
+              <header><strong>{item.label}</strong><button type="button" aria-pressed={attached} disabled={blocked || (!grouped && !attached && selected.length >= 4)}
+                aria-label={`${attached ? (zh ? '移除' : 'Remove') : (zh ? '附上' : 'Attach')} · ${item.label}`} onClick={() => toggleEvidence(item.id)}>{attached ? (zh ? '✓ 已附' : '✓ Attached') : (zh ? '+ 附上' : '+ Attach')}</button></header>
+              {source && <small className="td-report-source">{zh ? '来源 ' : 'Source '}{source}</small>}
+              {clue && <p className="td-report-excerpt">{recordText(clue, 'description')}</p>}
+              {uses.length > 0 && <small className="td-report-reused">{zh ? '亦用于 ' : 'Also used in '}{uses.join(zh ? '、' : ', ')}</small>}
+              <EvidenceReference compact clue={clue} sourceLabel={evidenceSources[item.id]} expertNote={expertNotes[item.id]} />
+              {grouped && <EvidenceRoleDisclosure compact entry={evidenceRoles.get(item.id)} dimension={dimension} label={item.label} lang={lang} />}
+            </div>;
+          })}</div>
+          {!visibleEvidence.length && <p>{availableEvidence.length ? (zh ? '没有匹配记录，可更换筛选或清空搜索。' : 'No matching records. Change the filter or clear the search.')
+            : (zh ? '尚未发现可附证据，请返回现场调查。' : 'No evidence discovered. Return to the scene to investigate.')}</p>}
+        </section>}
+      </div>
+      <footer>
+        <div><strong>{zh ? `已填写 ${done.filter(Boolean).length}/4 环节` : `${done.filter(Boolean).length}/4 steps filled`}</strong>
+          <small>{grouped ? (zh ? `通过 0 AP · 结论驳回 ${(policy?.conclusion_rejection_penalty || rejectionPenalty).apLoss} AP` : `Accepted 0 AP · Incorrect conclusions cost ${(policy?.conclusion_rejection_penalty || rejectionPenalty).apLoss} AP`) : null}</small></div>
+        <button type="button" disabled={step === 0} onClick={() => changeStep(step - 1)}>{zh ? '上一步' : 'Back'}</button>
+        {review ? <button type="button" disabled={blocked || !complete} onClick={onSubmit}>{isProcessing ? (zh ? '校验中…' : 'Validating…') : (zh ? '提交结案报告' : 'Submit case report')}</button>
+          : <button type="button" onClick={() => changeStep(step + 1)}>{step === fields.length - 1 ? (zh ? '复核报告 →' : 'Review report →') : (zh ? '下一步 →' : 'Next →')}</button>}
+      </footer>
+    </>}
+  </section>;
 }

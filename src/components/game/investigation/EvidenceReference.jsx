@@ -13,17 +13,17 @@ export function evidenceReferenceText(clue = {}, lang = 'zh', sourceLabel, exper
   };
 }
 
-export default function EvidenceReference({ clue, sourceLabel, expertNote }) {
+export default function EvidenceReference({ clue, sourceLabel, expertNote, compact = false }) {
   const { lang } = useLang();
   const zh = lang === 'zh';
   if (!clue) return null;
   const text = evidenceReferenceText(clue, lang, sourceLabel, expertNote);
   const title = text.title || (zh ? '证据记录' : 'Evidence record');
 
-  return <details className="td-evidence-reference">
-    <summary>
-      <span className="td-evidence-reference-title">{title}</span>
-      <span className="td-evidence-reference-hint">{zh ? '查看全文' : 'Read record'}</span>
+  return <details className={compact ? 'td-evidence-reference is-compact' : 'td-evidence-reference'}>
+    <summary aria-label={compact ? `${zh ? '查看全文' : 'Read record'} · ${title}` : undefined}>
+      <span className="td-evidence-reference-title">{compact ? (zh ? '查看原文' : 'Read original record') : title}</span>
+      {!compact && <span className="td-evidence-reference-hint">{zh ? '查看全文' : 'Read record'}</span>}
     </summary>
     <div className="td-evidence-reference-body">
       <p>{text.description || (zh ? '暂无详细记录。' : 'No detailed record available.')}</p>

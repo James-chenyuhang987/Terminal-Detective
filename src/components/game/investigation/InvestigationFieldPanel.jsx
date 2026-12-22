@@ -14,11 +14,17 @@ const ObjectViewer = lazy(() => import('./EvidenceObjectViewer.jsx'));
 
 export function InspectionFeedback({ feedback, lang }) {
   if (!feedback) return null;
+  const zh = lang === 'zh';
   const narration = text(feedback.narration, lang);
   const expertNote = text(feedback.expert_note, lang);
   const detail = text(feedback.detail, lang);
   const limitation = text(feedback.limitation, lang);
   return <div role="status" className="td-field-notice">
+    {Number.isFinite(feedback.apBefore) && Number.isFinite(feedback.apAfter) && <div className="td-field-ap-receipt">
+      <strong>AP {feedback.apBefore} → {feedback.apAfter}</strong>
+      <span>{feedback.review ? (zh ? '免费复查' : 'Free review') : feedback.finding ? (zh ? '初步发现已记录' : 'Preliminary finding saved')
+        : feedback.completed === true ? (zh ? '核验成功' : 'Verification completed') : feedback.completed === false ? (zh ? '核验未完成，可重试' : 'Verification incomplete · Retry available') : (zh ? '行动已确认' : 'Action confirmed')}</span>
+    </div>}
     {feedback.finding && <strong>{lang === 'zh' ? '已保存初步发现 · 不代替报告证据' : 'Preliminary finding saved · Not report evidence'}</strong>}
     <p>{narration || (lang === 'zh' ? '云端已确认。' : 'Confirmed by the cloud.')}</p>
     {limitation && <p><strong>{lang === 'zh' ? '证明局限：' : 'What this cannot establish: '}</strong>{limitation}</p>}
@@ -127,10 +133,10 @@ export default function InvestigationFieldPanel({ investigation, gameState, team
   // Scrolling cannot change the outcome of a confirmed command. Recover
   // keyboard focus when switching views removes the previously focused button.
   useEffect(() => {
-    if (!theaterView) return;
-    const scroller = deskRef.current?.closest('.td-theater-panel-body');
+    const scroller = deskRef.current?.closest(theaterView ? '.td-theater-panel-body' : '.td-v2-terminal-desk');
     if (!scroller) return;
-    scroller.scrollTop = 0;
+    if (notice && targetId) deskRef.current?.querySelector('.td-field-ap-receipt')?.scrollIntoView?.({ block: 'nearest' });
+    else scroller.scrollTop = 0;
     if (document.activeElement === document.body) scroller.closest('.td-theater-panel')?.focus({ preventScroll: true });
   }, [theaterView, targetId, methodsVisible, showPuzzle, gameState.current_zone, notice, error]);
   const currentPack = packs?.[executorId];
@@ -143,6 +149,10 @@ export default function InvestigationFieldPanel({ investigation, gameState, team
   const goalRoute = followedContact ? followedContact.route
     : getAccessibleZonePath(caseData, gameState.current_zone, goalTarget?.zone_id, investigation.zone_access);
   const goalNextZone = goalRoute?.[0];
+  const accessibleDestinations = Object.keys(investigation.zone_access || {}).flatMap(id => {
+    const path = getAccessibleZonePath(caseData, gameState.current_zone, id, investigation.zone_access);
+    return path?.length > 1 ? [{ id, path }] : [];
+  });
   const routeLabel = followedContact ? (zh ? '通往我的追查方向' : 'TOWARD MY LEAD') : (zh ? '通往当前目标' : 'TOWARD CURRENT LEAD');
   const coreTargets = investigation.targets.filter(item => !item.hidden);
   const sceneComplete = coreTargets.length > 0 && coreTargets.every(item => item.completed);
@@ -211,7 +221,8 @@ export default function InvestigationFieldPanel({ investigation, gameState, team
     try {
       const response = await commandRef.current(command);
       if (!isCurrent()) return;
-      setFeedback({ view, result: response.result });
+      setFeedback({ view, result: { ...response.result, apBefore: gameState.action_points_left,
+        apAfter: response.run?.state?.action_points_left } });
       setOffer(null);
       if (command.type === 'travel') onTargetChange(null);
       return response;
@@ -285,38 +296,34 @@ export default function InvestigationFieldPanel({ investigation, gameState, team
   const routes = <>
     {goalRoute?.length > 0 && <p className="td-field-route-hint">{followedContact ? (zh ? '我的追查路线：' : 'Route to my chosen lead: ') : (zh ? '前往当前目标的路线：' : 'Route to the current lead: ')}{[gameState.current_zone, ...goalRoute].map(zoneLabel).join(' → ')}</p>}
     <nav className="td-field-routes" aria-label={zh ? '区域通道' : 'Room routes'}>{Object.entries(investigation.zone_access || {}).filter(([id]) => getConnectedZones(caseData, gameState.current_zone).includes(id)).map(([id, access]) => <button type="button" key={id} className={goalNextZone === id ? 'is-goal' : ''} aria-current={goalNextZone === id ? 'location' : undefined} disabled={locked || !access.available} onClick={() => void perform({ type: 'travel', zone_id: id })}><strong>{goalNextZone === id && `${routeLabel} · `}{zoneLabel(id)}</strong><small>{access.available ? (zh ? '前往 · 不消耗 AP' : 'Travel · no AP cost') : text(access.requirement, lang) || (zh ? '先完成入口核验' : 'Inspect the entry requirement first')}</small></button>)}</nav>
+    {accessibleDestinations.length > 0 && <details className="td-field-details td-field-destinations">
+      <summary>{zh ? '查看其他可达区域的路线' : 'Routes to other reachable rooms'}</summary>
+      {accessibleDestinations.map(({ id, path }) => <article key={id}><strong>{zoneLabel(id)}</strong>
+        <small>{[gameState.current_zone, ...path].map(zoneLabel).join(' → ')}</small>
+        <button type="button" disabled={locked} onClick={() => void perform({ type: 'travel', zone_id: path[0] })}>{zh ? '前往下一站 ' : 'Travel to next room '}{zoneLabel(path[0])}</button></article>)}
+    </details>}
   </>;
   return <section ref={deskRef} className="td-field-desk" aria-label={zh ? '现场调查台' : 'Field investigation desk'}>
-    {!theaterView && overview}
+    {!theaterView && !target && overview}
     {error && <p role="alert" className="td-field-error">{error}</p>}
-    <InspectionFeedback feedback={notice} lang={lang} />
-    <InvestigationSourceHint hint={notice?.source_hint} lang={lang} />
+    {!target && <><InspectionFeedback feedback={notice} lang={lang} />
+      <InvestigationSourceHint hint={notice?.source_hint} lang={lang} /></>}
     {routesOnly && routes}
-    {!routesOnly && !focused && objectList}
+    {!routesOnly && !focused && !target && objectList}
     {isScene && !target && otherActions}
     {!routesOnly && target && !showPuzzle && <article className="td-field-inspection">
       <header><h3>{text(target.label, lang)}</h3><button type="button" disabled={locked} onClick={() => onTargetChange(null)}>{zh ? '收起物件' : 'Close object'}</button></header>
+      <div className="td-field-inquiry"><strong>{zh ? '当前疑点' : 'Question to investigate'}</strong>
+        <p>{text(target.inquiry, lang) || text(target.observation, lang)}</p></div>
       {isScene && canInspect && <div className="td-field-mode" role="group" aria-label={zh ? '物件操作' : 'Object actions'}>
         <button type="button" disabled={locked} aria-pressed={!methodsVisible} onClick={() => setMethodTarget(null)}>{zh ? '观察物件 · 免费' : 'Observe · Free'}</button>
         <button type="button" disabled={locked} aria-pressed={methodsVisible} onClick={() => setMethodTarget(targetId)}>{target.completed
           ? (zh ? '复查记录' : 'Review results') : (zh ? '选择核验方案' : 'Verification options')}</button>
       </div>}
-      <div hidden={methodsVisible} className="td-field-observation">
-      <Suspense fallback={<p>{zh ? '正在准备物件视图…' : 'Preparing object view…'}</p>}><ObjectViewer kind={target.kind} targetId={target.target_id}
-        completed={target.completed} label={text(target.label, lang)} observation={target.observation}
-        executorId={executorId} executor={team.find(agent => agent.agent_id === executorId)}
-        expertNotes={(investigation.completed_checks || []).filter(check => check.target_id === target.target_id).map(check => check.expert_note).filter(Boolean)} /></Suspense>
-      <p>{text(target.observation, lang)}</p>
-      {text(target.inquiry, lang) && <div className="td-field-inquiry"><strong>{zh ? '当前疑点' : 'Question to investigate'}</strong><p>{text(target.inquiry, lang)}</p></div>}
-      </div>
-      {(!isScene || methodsVisible || !canInspect) && <>
-      {canInspect ? <InvestigationActionGuidance action="inspection" completed={target.completed} hidden={target.hidden} costRules={investigation.cost_rules} lang={lang}
-        preliminaryChecks={investigation.inspection_revision === 1 && Boolean(target.inquiry)} />
-        : <p className="td-field-notice">{zh ? '核验条件尚未满足。你仍可免费观察外观；先完成其他可用核验，再回来检查。' : 'Verification prerequisites are not yet met. You can still observe the object for free; complete other available checks and return.'}</p>}
-      {canInspect && !target.completed && <p>{zh ? `每个新核验回合全队先恢复 ${AGENT_STAMINA_RECOVERY_PER_TURN}% 体力（上限 100%），再扣除执行者显示的体力费用。免费复查不触发恢复。` : `Each new inspection turn first restores ${AGENT_STAMINA_RECOVERY_PER_TURN}% stamina to the team (up to 100%), then deducts the investigator’s displayed stamina cost. Free review does not trigger recovery.`}</p>}
-      </>}
-      {(investigation.completed_checks || []).filter(check => check.target_id === target.target_id).map(check => <div key={check.method_id} className="td-field-finding"><p>{text(check.result, lang)}</p></div>)}
-      <InspectionFindings findings={inspectionFindings.filter(finding => finding.target_id === target.target_id)} lang={lang} />
+      {canInspect && (!isScene || methodsVisible) && !target.completed && <p className="td-field-cost-brief">{zh
+        ? `按下方报价核验。方法不匹配仍收费，混乱 +${investigation.cost_rules?.unsuccessful_inspection_confusion ?? 3}%。`
+        : `Use the quoted price. An unsuitable method still costs the quote and adds ${investigation.cost_rules?.unsuccessful_inspection_confusion ?? 3}% confusion.`}</p>}
+      {!canInspect && <p className="td-field-notice">{zh ? '核验条件尚未满足。你仍可免费观察外观；先完成其他可用核验，再回来检查。' : 'Verification prerequisites are not yet met. You can still observe the object for free; complete other available checks and return.'}</p>}
       {(!isScene || methodsVisible) && <>
       <div className="td-field-agents" role="group" aria-label={zh ? '选择执行探员' : 'Choose investigating agent'}>{team.map(agent => <button type="button" key={agent.agent_id} disabled={locked} aria-pressed={executorId === agent.agent_id} onClick={() => setExecutorId(agent.agent_id)}>{agent.agent_id} · {zh ? '体力' : 'Stamina'} {Math.round(agent.stamina)}%</button>)}</div>
       {canInspect && !packs && !pending && <button type="button" disabled={locked} onClick={() => void loadOptions(target.target_id)}>{zh ? '读取核验方案 / 免费复查' : 'Load inspection options / free review'}</button>}
@@ -324,14 +331,34 @@ export default function InvestigationFieldPanel({ investigation, gameState, team
       <div className="td-field-methods">{(currentPack?.cards || []).filter(card => !target.completed || card.review).map(card => <button type="button" key={card.option_id} disabled={locked || !card.available || gameState.action_points_left < card.ap_cost}
         onClick={() => void perform({ type: 'inspect', option_id: card.option_id })}>
         <strong>{text(card.label, lang)}</strong>
+        <span className="td-field-method-cost">{card.review ? (zh ? '免费复查 · 不耗体力 · 不推进回合' : 'Free review · No stamina cost or turn advance') : `${card.ap_cost} AP · ${zh ? '体力' : 'Stamina'} −${card.stamina_cost}% · ${zh ? '推进一回合' : 'Advances one turn'}`}</span>
         {text(card.scope, lang) && <span className="td-field-method-scope">{text(card.scope, lang)}</span>}
-        <span>{card.review ? (zh ? '免费复查 · 不耗体力 · 不推进回合' : 'Free review · No stamina cost or turn advance') : `${card.ap_cost} AP · ${zh ? '体力' : 'Stamina'} −${card.stamina_cost}% · ${zh ? '推进一回合' : 'Advances one turn'}`}</span>
         {!card.review && card.inspection_ap_credit_used > 0 && <small className="td-field-method-credit">{zh ? `已付初查费用抵扣 ${card.inspection_ap_credit_used} AP；体力与回合照常消耗。` : `${card.inspection_ap_credit_used} AP credited from a paid preliminary check; stamina and turn costs still apply.`}</small>}
-        <small>{zh ? `执行者 ${executorId} · 风险：${card.risk_level === 'high' ? '高' : card.risk_level === 'medium' ? '中' : '低'}` : `${executorId} · Risk: ${card.risk_level}`}</small><small>{card.review ? (zh ? '复查已保存结果' : 'Review saved result') : (zh ? '确认此核验方式' : 'Confirm this inspection method')}</small>
+        <small>{zh ? `执行者 ${executorId} · 风险：${card.risk_level === 'high' ? '高' : card.risk_level === 'medium' ? '中' : '低'}` : `${executorId} · Risk: ${card.risk_level}`}</small>
         <InvestigationSkillQuote quote={card} lang={lang} />
       </button>)}</div>
       </>}
+      <InspectionFeedback feedback={notice} lang={lang} />
+      <InvestigationSourceHint hint={notice?.source_hint} lang={lang} />
+      {(investigation.completed_checks || []).filter(check => check.target_id === target.target_id && text(check.result, lang) !== text(notice?.narration, lang)).map(check => <div key={check.method_id} className="td-field-finding"><p>{text(check.result, lang)}</p></div>)}
+      <InspectionFindings findings={inspectionFindings.filter(finding => finding.target_id === target.target_id)} lang={lang} />
+      {canInspect && (!isScene || methodsVisible) && <details className="td-field-details">
+        <summary>{zh ? '核验费用与调查规则' : 'Verification costs and investigation rules'}</summary>
+        <InvestigationActionGuidance action="inspection" completed={target.completed} hidden={target.hidden} costRules={investigation.cost_rules} lang={lang}
+          preliminaryChecks={investigation.inspection_revision === 1 && Boolean(target.inquiry)} />
+        {!target.completed && <p>{zh ? `每个新核验回合全队先恢复 ${AGENT_STAMINA_RECOVERY_PER_TURN}% 体力（上限 100%），再扣除执行者显示的体力费用。免费复查不触发恢复。`
+          : `Each new inspection turn first restores ${AGENT_STAMINA_RECOVERY_PER_TURN}% stamina to the team (up to 100%), then deducts the investigator’s displayed stamina cost. Free review does not trigger recovery.`}</p>}
+      </details>}
+      <details key={target.target_id} className="td-field-details td-field-observation" open={isScene && !methodsVisible}>
+        <summary>{zh ? '观察原文与物件视图 · 免费' : 'Original observation and object view · Free'}</summary>
+        <p>{text(target.observation, lang)}</p>
+        <Suspense fallback={<p>{zh ? '正在准备物件视图…' : 'Preparing object view…'}</p>}><ObjectViewer kind={target.kind} targetId={target.target_id}
+          completed={target.completed} label={text(target.label, lang)} observation={target.observation}
+          executorId={executorId} executor={team.find(agent => agent.agent_id === executorId)}
+          expertNotes={(investigation.completed_checks || []).filter(check => check.target_id === target.target_id).map(check => check.expert_note).filter(Boolean)} /></Suspense>
+      </details>
     </article>}
+    {!theaterView && target && <>{objectList}{overview}</>}
     {!theaterView && otherActions}
     {!routesOnly && showPuzzle && puzzle?.available && <article className={`td-field-puzzle is-${puzzle.type}`}>
       <h3>{text(puzzle.label, lang)}</h3><p>{text(puzzle.prompt, lang)}</p>

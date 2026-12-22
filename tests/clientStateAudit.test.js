@@ -24,7 +24,7 @@ test('a repeated same-frame field action shares the first in-flight operation wi
   const response = new Promise(resolve => { release = resolve; });
   const view = {};
   const bindings = {
-    locked: false, zh: false, mountedRef: { current: true }, requestRef: { current: 0 },
+    gameState: { action_points_left: 12 }, locked: false, zh: false, mountedRef: { current: true }, requestRef: { current: 0 },
     actionRef: { current: null }, optionsRef: { current: null }, view, viewRef: { current: view },
     commandRef: { current: command => {
       calls.push(command);
@@ -39,11 +39,11 @@ test('a repeated same-frame field action shares the first in-flight operation wi
   const first = perform(command);
   const duplicate = perform(command);
   await Promise.resolve();
-  release({ result: { narration: 'The cloud confirmed this inspection.' } });
+  release({ result: { narration: 'The cloud confirmed this inspection.' }, run: { state: { action_points_left: 11 } } });
   await Promise.all([first, duplicate]);
   assert.equal(calls.length, 1, 'the synchronous guard must prevent a second command before React rerenders');
   assert.deepEqual(errors, [], 'the successful inspection must not receive a duplicate busy error');
-  assert.deepEqual(notices, [{ view, result: { narration: 'The cloud confirmed this inspection.' } }]);
+  assert.deepEqual(notices, [{ view, result: { narration: 'The cloud confirmed this inspection.', apBefore: 12, apAfter: 11 } }]);
   assert.deepEqual(pending, [view, null], 'only the operation owner may release the pending indicator');
 });
 

@@ -1225,7 +1225,7 @@ export default function InvestigationTerminal({ agentStrategy, authoritativeRun 
       });
       if (!isOperationCurrent(ctrl, operationId)) return;
       const judgment = run.judge_result || result;
-      setJudgeResult(judgment);
+      setJudgeResult(result?.penalty ? { ...judgment, penalty: result.penalty } : judgment);
       addLine(`\n${t.judgeVerdict} [${judgment.score}]: ${judgment.critique}`, judgment.is_passed ? 'success' : 'warning');
       if (judgment.branch?.narrative) addLine(`\n${t.narrativeCollapse}${judgment.branch.narrative}`, 'trap');
       if (judgment.wrong_outcome) addLine(judgment.wrong_outcome, 'warning');
@@ -1375,7 +1375,6 @@ export default function InvestigationTerminal({ agentStrategy, authoritativeRun 
               value={structuredReport}
               onChange={value => {
                 setStructuredReport(value);
-                setJudgeResult(null);
                 setReportError(null);
               }}
               onSubmit={handleSubmitReport}
@@ -1653,7 +1652,7 @@ export default function InvestigationTerminal({ agentStrategy, authoritativeRun 
       {/* 推理突破高潮特效 */}
       <InsightFlashFX event={insightEvent} onDone={() => setInsightEvent(null)} />
 
-      {presentationControls}
+      {(!reportMode || !theaterMode) && presentationControls}
 
       {/* Top HUD */}
       {!theaterMode && <div className="td-investigation-hud flex items-center justify-between px-4 py-2 border-b sticky top-0 z-50"
@@ -1723,7 +1722,6 @@ export default function InvestigationTerminal({ agentStrategy, authoritativeRun 
           </button>
           <button type="button" data-onboarding-target="report" onClick={() => {
             if (selectedNPC) handleNPCDialogueClose();
-            setJudgeResult(null);
             setReportMode(value => !value);
           }}
             disabled={interactionLocked}
@@ -1789,7 +1787,7 @@ export default function InvestigationTerminal({ agentStrategy, authoritativeRun 
           onCloseDialogue={handleNPCDialogueClose}
           onOpenTools={tab => { if (selectedNPC) handleNPCDialogueClose(); setToolTab(tab); setMobileToolsOpen(true); }}
           onCloseTools={() => setMobileToolsOpen(false)}
-          onReport={() => { if (selectedNPC) handleNPCDialogueClose(); setReportMode(value => !value); setJudgeResult(null); }}
+          onReport={() => { if (selectedNPC) handleNPCDialogueClose(); setReportMode(value => !value); }}
           onCommand={() => { if (selectedNPC) handleNPCDialogueClose(); setShowCommandConsole(true); }}
           onGuide={() => setShowOnboarding(true)}
           onEnd={() => void handleRunIntent({ type: 'abandon' })}

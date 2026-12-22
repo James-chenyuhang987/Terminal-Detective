@@ -1,12 +1,12 @@
 /* eslint-disable react/no-unknown-property -- React Three Fiber scene properties. */
 import { useEffect, useMemo } from 'react';
-import { BoxGeometry, BufferGeometry, Color, Float32BufferAttribute } from 'three';
+import { BoxGeometry, BufferGeometry, CanvasTexture, Color, Float32BufferAttribute, SRGBColorSpace } from 'three';
 import { SCENE_ART } from '@/game/theaterVisuals.js';
 import { cancelDeferredDispose, deferDispose } from '@/lib/deferredDispose.js';
 
 // Thin dressing belongs on the existing walls and rack faces, outside the
 // navigable floor. Batch it by finish so a row of LEDs costs one draw call.
-function fixtures(room) {
+function fixtures(room, zoneId) {
   const solid = [], lamps = [];
   const dark = '#142231', steel = '#445665';
   const warm = room === 'office' || room === 'lobby';
@@ -86,6 +86,34 @@ function fixtures(room) {
     for (const x of [2.6, 3.5, 4.4]) {
       add(x, 2.901, -4.338, .39, .045, .087, trim);
       light(x, 2.88, -4.33, .34, .012, .064);
+    }
+  }
+  if (zoneId === 'zone_bar') {
+    // Glass silhouettes and brass shelves mount above the existing evidence
+    // desk, outside the navigable area and clear of the interaction markers.
+    add(3.48, 2.16, -4.17, 3.7, 1.63, .09, '#3b2921');
+    for (const y of [1.65, 2.22]) {
+      add(3.48, y, -4.0, 3.38, .055, .30, '#654737');
+      light(3.48, y - .035, -3.85, 3.15, .015, .018, '#e3a16c');
+      for (let index = 0; index < 8; index++) {
+        const x = 2.1 + index * .39 + (y > 2 ? .05 : 0);
+        const height = .23 + (index % 3) * .055;
+        const color = ['#55382b', '#4b6559', '#84613c'][index % 3];
+        add(x, y + .032 + height / 2, -4.00, .15, height, .14, color);
+        add(x, y + height + .077, -4.00, .065, .09, .07, color);
+        add(x, y + .13, -3.924, .10, .09, .005, '#aa936c');
+      }
+    }
+  }
+  if (zoneId === 'zone_booth3') {
+    // An overhead pod canopy and narrow service rails give the neural booth
+    // a separate silhouette without changing floor/collision geometry.
+    for (const x of [-3.9, 3.9]) {
+      add(x, 3.02, -2.5, 2.4, .15, 2.75, '#25333d');
+      for (const edge of [-1, 1]) {
+        light(x + edge * 1.08, 2.941, -2.5, .035, .017, 2.57, '#ab7d9f');
+      }
+      for (const z of [-3.73, -1.27]) light(x, 2.941, z, 2.13, .017, .035, '#ab7d9f');
     }
   }
   return [solid, lamps];
@@ -185,8 +213,49 @@ function RainGlass({ position, yaw, width, height, bays, room }) {
   </mesh>;
 }
 
-export default function NoirArchitecture({ room }) {
-  const [solid, lamps] = useMemo(() => fixtures(room).map(batchGeometry), [room]);
+const BUTTERFLY_ROOM_SIGNS = {
+  zone_booth3: ['BUTTERFLY / NEURAL POD 03', '#c6a2c0'],
+  zone_backroom: ['BUTTERFLY / CONTROL ROOM', '#a5d5dc'],
+  zone_bar: ['BUTTERFLY / BAR & LOUNGE', '#dfb17b'],
+};
+
+function RoomSign({ zoneId }) {
+  const texture = useMemo(() => {
+    const sign = BUTTERFLY_ROOM_SIGNS[zoneId];
+    if (!sign || typeof document === 'undefined') return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = 1024;
+    canvas.height = 128;
+    const context = canvas.getContext('2d');
+    if (!context) return null;
+    context.fillStyle = '#182129';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.strokeStyle = sign[1];
+    context.lineWidth = 3;
+    context.strokeRect(10, 10, 1004, 108);
+    context.fillStyle = sign[1];
+    context.font = 'bold 48px monospace';
+    context.textAlign = 'center';
+    context.textBaseline = 'middle';
+    context.fillText(sign[0], 512, 64, 976);
+    const map = new CanvasTexture(canvas);
+    map.colorSpace = SRGBColorSpace;
+    return map;
+  }, [zoneId]);
+  useEffect(() => {
+    if (!texture) return undefined;
+    cancelDeferredDispose(texture);
+    return () => deferDispose(texture, () => texture.dispose());
+  }, [texture]);
+  if (!texture) return null;
+  return <mesh position={[-3.35, 2.86, -4.31]} raycast={() => null}>
+    <planeGeometry args={[4.1, .36]} />
+    <meshBasicMaterial map={texture} toneMapped={false} />
+  </mesh>;
+}
+
+export default function NoirArchitecture({ room, zoneId }) {
+  const [solid, lamps] = useMemo(() => fixtures(room, zoneId).map(batchGeometry), [room, zoneId]);
   useEffect(() => {
     cancelDeferredDispose(solid);
     cancelDeferredDispose(lamps);
@@ -196,6 +265,7 @@ export default function NoirArchitecture({ room }) {
     };
   }, [solid, lamps]);
   return <>
+    <RoomSign zoneId={zoneId} />
     <mesh geometry={solid} receiveShadow raycast={() => null}>
       <meshStandardMaterial vertexColors roughness={.55} metalness={.32} />
     </mesh>

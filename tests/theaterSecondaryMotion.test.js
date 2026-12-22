@@ -92,6 +92,24 @@ test('acceleration, braking and turns animate weighted secondary joints without 
   for (const [name, maximum] of maxima) assert.ok(maximum > .0005, `${name} visibly responds rather than remaining an unused helper`);
 });
 
+test('normal walking follows the existing gait with a restrained extra shoulder swing', () => {
+  const subject = actor();
+  const maxima = [0, 0];
+  for (let frame = 0; frame < 180; frame++) {
+    const { authored } = subject.frame(1 / 60, { speed: WALK_SPEED });
+    ['UpperArmL', 'UpperArmR'].forEach((name, index) => {
+      const offset = angle(subject.model.getObjectByName(name).quaternion, authored.get(name).quaternion);
+      maxima[index] = Math.max(maxima[index], offset);
+      assert.ok(offset < .04, 'the arm stays close to its authored walk');
+    });
+  }
+  assert.ok(maxima.every(maximum => maximum > .018), 'both arms visibly follow the stride');
+  for (let frame = 0; frame < 120; frame++) {
+    const { authored } = subject.frame(1 / 60, { speed: 0 });
+    if (frame === 119) assertMatchesAuthored(subject, authored, ['UpperArmL', 'UpperArmR']);
+  }
+});
+
 test('secondary offsets do not accumulate when the mixer holds a pose and fully settle without a perpetual render loop', () => {
   const subject = actor();
   let settled;

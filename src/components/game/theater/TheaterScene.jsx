@@ -760,7 +760,7 @@ function World({ caseData, zoneId, manifest, investigation = null, lang = 'zh', 
   }, -1);
 
   return <>
-    <FieldLighting sceneName={sceneName} room={room} quality={quality} />
+    <FieldLighting sceneName={sceneName} room={room} quality={quality} zoneId={zoneId} />
     {live.current.overview && <group position={player.current.position} rotation={[0, player.current.rotationY, 0]}>
       <pointLight position={[.64, 2.01, .97]} color="#ffc17c" intensity={5.4} distance={2.8} decay={2} />
       <pointLight position={[-.82, 1.83, -.52]} color="#95d4ff" intensity={3.7} distance={2.5} decay={2} />

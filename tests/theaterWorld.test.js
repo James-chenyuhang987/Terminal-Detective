@@ -36,7 +36,7 @@ test('a survey glance tracks the nearby tabletop through a turn and releases it 
 });
 
 test('authored first-case scenes and semantic variants map to local allowlisted GLBs; generic rooms use office', () => {
-  for (const [zone, scene] of Object.entries({ zone_datacenter: 'datacenter', zone_lobby: 'lobby', zone_lab: 'laboratory', zone_balcony: 'balcony', zone_server: 'datacenter', zone_lab_core: 'laboratory', zone_archive_lab: 'laboratory', zone_restoration_lab: 'laboratory', zone_laboratory: 'laboratory', 'DATA-CENTER': 'datacenter', zone_backroom: 'office', zone_lounge: 'office', zone_collaboration: 'office' })) assert.equal(sceneForZone(zone), scene);
+  for (const [zone, scene] of Object.entries({ zone_datacenter: 'datacenter', zone_lobby: 'lobby', zone_lab: 'laboratory', zone_balcony: 'balcony', zone_server: 'datacenter', zone_lab_core: 'laboratory', zone_archive_lab: 'laboratory', zone_restoration_lab: 'laboratory', zone_laboratory: 'laboratory', 'DATA-CENTER': 'datacenter', zone_backroom: 'datacenter', zone_booth3: 'laboratory', zone_bar: 'office', zone_lounge: 'office', zone_collaboration: 'office' })) assert.equal(sceneForZone(zone), scene);
   for (const caseData of ALL_CASES) for (const zone of Object.keys(caseData.scene.zones)) assert.ok(Object.hasOwn(SCENE_FILES, sceneForZone(zone)));
   assert.equal(sceneForZone(null), 'office');
   assert.equal(sceneForZone('__proto__'), 'office');

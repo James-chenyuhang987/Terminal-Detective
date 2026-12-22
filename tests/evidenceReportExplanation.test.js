@@ -107,16 +107,18 @@ test('actual report panel shows roles for selected groups and submission feedbac
   let submissions = 0;
   const value = { evidenceIds: ['access'], evidenceByDimension: { opportunity: ['access'], method: ['access'] } };
   const snapshot = JSON.stringify(value);
-  const props = { options: { availableEvidence: [{ id: 'access', label: 'Access' }, { id: 'sample', label: 'Sample' }], evidence_roles: evidenceRoles },
+  const props = { options: { conclusions: [{ id: 'one', label: 'A hypothesis' }, { id: 'two', label: 'Another hypothesis' }], availableEvidence: [{ id: 'access', label: 'Access' }, { id: 'sample', label: 'Sample' }], evidence_roles: evidenceRoles },
     value, knownClues, onChange() { changes++; }, onSubmit() { submissions++; }, onCancel() {},
     investigationVersion: 2, judgeResult: { is_passed: false, score: 'D', critique: 'Revise', evidence_review: review } };
   for (language of ['zh', 'en']) {
     const markup = render(panels.StructuredReportPanel, props);
     assert.ok(markup.includes(language === 'zh' ? '用途不等于证据链已完整' : 'A role does not mean the support chain is complete'));
-    assert.equal((markup.match(/class="td-report-attached-roles"/g) || []).length, 4);
+    assert.equal((markup.match(/class="td-report-bank"/g) || []).length, 1);
+    assert.equal((markup.match(/class="td-report-evidence-record"/g) || []).length, 2);
     assert.ok(markup.includes(evidenceRoles[0].roles[0].explanation[language]));
     assert.ok(markup.includes(language === 'zh' ? '不代表所选结论已经成立' : 'does not establish that the selected conclusions are correct'));
-    assert.equal((markup.match(/<option value="" selected="">/g) || []).length, 4, 'no selected conclusion is invented');
+    assert.match(markup, /<button[^>]*aria-pressed="false"[^>]*><span[^>]*>○<\/span>A hypothesis/);
+    assert.doesNotMatch(markup, /<select/);
     const legacy = render(panels.StructuredReportPanel, { ...props, investigationVersion: 1 });
     assert.doesNotMatch(legacy, /td-evidence-role|td-evidence-report-review/);
     const noFields = render(panels.StructuredReportPanel, { ...props, options: { availableEvidence: [] }, judgeResult: null });

@@ -7,7 +7,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import ts from 'typescript';
 import * as stamina from '../src/game/agentStamina.js';
 import { getRejectedReportPenalty } from '../src/game/caseEvaluation.js';
-import { REPORT_DIMENSIONS, reportEvidenceIds } from '../src/game/investigationChoices.js';
+import { REPORT_DIMENSIONS, reportEvidenceIds, localizedInvestigationText } from '../src/game/investigationChoices.js';
 
 let language = 'zh';
 const source = readFileSync(new URL('../src/components/game/investigation/TerminalPanels.jsx', import.meta.url), 'utf8');
@@ -24,7 +24,7 @@ const imports = {
   '@/components/ui/palette': { noirColor: value => value },
   '@/game/agentStamina': stamina,
   '@/game/caseEvaluation': { getRejectedReportPenalty },
-  '@/game/investigationChoices.js': { REPORT_DIMENSIONS, reportEvidenceIds },
+  '@/game/investigationChoices.js': { REPORT_DIMENSIONS, reportEvidenceIds, localizedInvestigationText },
   './EvidenceReference': { default: ({ clue, sourceLabel, expertNote }) => clue ? React.createElement('details', null,
     React.createElement('summary', null, clue.keyword), React.createElement('p', null, clue.description), sourceLabel, expertNote) : null },
   './EvidenceReportExplanation.jsx': { default: () => null, EvidenceRoleDisclosure: () => null },
@@ -101,10 +101,10 @@ test('report discloses the current rejection cost before submission in both lang
       const penalty = getRejectedReportPenalty({ action_points_left: ap });
       const expected = language === 'zh' ? `驳回：${penalty.apLoss} AP` : `Rejected: ${penalty.apLoss} AP`;
       assert.ok(markup.includes(expected), `AP ${ap}/${language} must use the same formula as the authority`);
-      assert.ok(markup.indexOf(expected) < markup.indexOf('<select'), 'mobile players must see the report risk before selecting conclusions');
-      assert.ok(markup.indexOf(expected) < markup.indexOf(language === 'zh' ? '提交结案报告' : 'SUBMIT CASE REPORT'));
-      assert.match(markup, /aria-label="(?:核心结论|CORE CONCLUSION)"/);
-      assert.match(markup, /aria-label="(?:关键时间线|KEY TIMELINE)"/);
+      assert.ok(markup.indexOf(expected) < markup.indexOf('class="td-report-choices"'), 'mobile players must see the report risk before selecting conclusions');
+      assert.match(markup, /aria-label="(?:核心结论|Core conclusion)"/);
+      assert.match(markup, /时间线|Timeline/);
+      assert.doesNotMatch(markup, /<select/);
     }
     const legacy = renderToStaticMarkup(React.createElement(panels.StructuredReportPanel, { ...props, investigationVersion: 1 }));
     assert.equal(legacy.includes(language === 'zh' ? '首次错误指控' : 'First unsupported accusations'), false);
@@ -138,12 +138,14 @@ test('report explains each evidence role before selection without requiring a re
     };
     const props = { options, value: {}, onChange() {}, onSubmit() {}, onCancel() {}, investigationVersion: 2 };
     const markup = renderToStaticMarkup(React.createElement(panels.StructuredReportPanel, props));
-    const groups = [...markup.matchAll(/<fieldset\b[^>]*>([\s\S]*?)<\/fieldset>/g)].map(match => match[1]);
-    assert.equal(groups.length, REPORT_DIMENSIONS.length);
-    REPORT_DIMENSIONS.forEach((key, index) => {
-      assert.ok(groups[index].includes(guidance[key]), `${key}/${language} must explain the evidence role before the first report`);
-      assert.ok(groups[index].indexOf(guidance[key]) < groups[index].indexOf('<button'));
-    });
+    const workspace = reportSearchInteraction(props);
+    for (const [index, key] of REPORT_DIMENSIONS.entries()) {
+      const step = workspace.step(index);
+      const html = renderToStaticMarkup(step);
+      assert.ok(html.includes(guidance[key]), `${key}/${language} must explain its evidence role before the first report`);
+      assert.equal(reportRows(step).length, 1, 'only one archive is rendered for the active dimension');
+      assert.ok(html.indexOf(guidance[key]) < html.indexOf('td-report-evidence-record'));
+    }
     const legacy = renderToStaticMarkup(React.createElement(panels.StructuredReportPanel, { ...props, investigationVersion: 1 }));
     for (const text of Object.values(guidance)) assert.equal(legacy.includes(text), false);
     const withoutGuidance = renderToStaticMarkup(React.createElement(panels.StructuredReportPanel, {
@@ -177,7 +179,7 @@ test('balanced reports disclose attachment correction allowance and both authori
       const conclusionPenalty = language === 'zh' ? '3 AP、信誉 −9、混乱 +6%' : '3 AP, reputation −9, confusion +6%';
       for (const cost of [evidencePenalty, conclusionPenalty]) {
         assert.ok(markup.includes(cost));
-        assert.ok(markup.indexOf(cost) < markup.indexOf('<select'));
+        assert.ok(markup.indexOf(cost) < markup.indexOf('class="td-report-choices"'));
       }
       assert.ok(markup.includes(language === 'zh' ? '首次错误指控' : 'First unsupported accusations'));
       const legacy = renderToStaticMarkup(React.createElement(panels.StructuredReportPanel, { ...props, investigationVersion: 1 }));
@@ -197,86 +199,69 @@ function descendants(root, predicate) {
   return found;
 }
 
-test('report evidence editors open one group, preserve edits across collapse, and reuse evidence without automatic attachments', () => {
-  const states = [];
-  let cursor = 0;
-  const interactive = loadPanels({ ...React,
-    useId: () => 'report-interaction',
-    useMemo: callback => callback(),
-    useState(initial) {
-      const index = cursor++;
-      if (!(index in states)) states[index] = typeof initial === 'function' ? initial() : initial;
-      return [states[index], next => { states[index] = typeof next === 'function' ? next(states[index]) : next; }];
-    },
-  });
+test('report steps preserve choices and support reusing and removing evidence independently', () => {
   language = 'en';
   const props = {
     investigationVersion: 2,
     options: {
+      conclusions: [{ id: 'c1', label: 'A long first hypothesis' }, { id: 'c2', label: 'A different hypothesis' }],
+      methods: [{ id: 'm1', label: 'Method chosen' }],
       availableEvidence: [{ id: 'a', label: 'Known access record' }, { id: 'b', label: 'Known sample' }],
-      dimension_guidance: Object.fromEntries(REPORT_DIMENSIONS.map(key => [key, `Public guidance for ${key}`])),
     },
     value: { evidenceByDimension: { opportunity: ['a'] }, evidenceIds: ['a'] },
     onChange(next) { props.value = next; }, onSubmit() {}, onCancel() {},
   };
-  const render = () => { cursor = 0; return interactive.StructuredReportPanel(props); };
-  const groups = tree => descendants(tree, node => node.type === 'fieldset');
-  const toggle = group => descendants(group, node => node.type === 'button' && Object.hasOwn(node.props, 'aria-expanded'))[0];
-  const editor = group => descendants(group, node => node.type === 'div' && String(node.props.className).includes('td-evidence-options'))[0];
-  const evidence = (group, id) => descendants(group, node => node.type === 'div' && node.key === id)
-    .flatMap(row => descendants(row, node => node.type === 'button' && 'aria-pressed' in node.props))[0];
-  let tree = render();
-  assert.deepEqual(groups(tree).map(group => toggle(group).props['aria-expanded']), [false, true, false, false], 'first empty dimension opens by default');
-  assert.deepEqual(props.value.evidenceByDimension, { opportunity: ['a'] }, 'opening a report must never attach evidence');
-  for (const [index, group] of groups(tree).entries()) {
-    const button = toggle(group);
-    assert.equal(button.type, 'button');
-    assert.equal(button.props.type, 'button', 'native buttons provide keyboard and touch activation');
-    assert.equal(button.props['aria-controls'], editor(group).props.id);
-    assert.equal(editor(group).props.hidden, index !== 1);
-    assert.ok(renderToStaticMarkup(group).includes(`Public guidance for ${REPORT_DIMENSIONS[index]}`));
-  }
-  evidence(groups(tree)[1], 'a').props.onClick();
-  tree = render();
-  assert.deepEqual(props.value.evidenceByDimension, { opportunity: ['a'], method: ['a'] }, 'the same clue may support different roles');
-  assert.deepEqual(props.value.evidenceIds, ['a'], 'flattened report attachments remain unique');
-  assert.equal(evidence(groups(tree)[1], 'a').props['aria-pressed'], true);
-  toggle(groups(tree)[1]).props.onClick();
-  tree = render();
-  assert.ok(groups(tree).every(group => editor(group).props.hidden));
-  assert.ok(renderToStaticMarkup(groups(tree)[1]).includes('Known access record'), 'selected names stay visible when collapsed');
-  assert.ok(renderToStaticMarkup(groups(tree)[1]).includes('Selected: 1'));
-  toggle(groups(tree)[3]).props.onClick();
-  tree = render();
-  assert.deepEqual(groups(tree).map(group => toggle(group).props['aria-expanded']), [false, false, false, true]);
-  evidence(groups(tree)[3], 'b').props.onClick();
-  tree = render();
-  toggle(groups(tree)[1]).props.onClick();
-  tree = render();
-  evidence(groups(tree)[1], 'a').props.onClick();
-  tree = render();
+  const view = reportSearchInteraction(props);
+  const evidence = (tree, id) => descendants(reportRows(tree).find(row => row.key === id), node => node.type === 'button')[0];
+  const choice = (tree, label) => descendants(tree, node => node.type === 'button' && React.Children.toArray(node.props.children).includes(label))[0];
+  let tree = view.render();
+  assert.equal(reportRows(tree).length, 2);
+  assert.deepEqual(props.value.evidenceByDimension, { opportunity: ['a'] });
+  choice(tree, 'A long first hypothesis').props.onClick();
+  tree = view.render();
+  assert.equal(choice(tree, 'A long first hypothesis').props['aria-pressed'], true);
+  choice(tree, 'A different hypothesis').props.onClick();
+  tree = view.step(1);
+  assert.equal(props.value.conclusionId, 'c2');
+  assert.equal(evidence(tree, 'a').props['aria-pressed'], false);
+  evidence(tree, 'a').props.onClick();
+  tree = view.render();
+  assert.deepEqual(props.value.evidenceByDimension, { opportunity: ['a'], method: ['a'] });
+  assert.deepEqual(props.value.evidenceIds, ['a']);
+  assert.equal(evidence(tree, 'a').props['aria-pressed'], true);
+  tree = view.step(3);
+  evidence(tree, 'b').props.onClick();
+  tree = view.step(1);
+  evidence(tree, 'a').props.onClick();
   assert.deepEqual(props.value.evidenceByDimension, { opportunity: ['a'], method: [], timeline: ['b'] });
   assert.deepEqual(props.value.evidenceIds, ['a', 'b']);
-  assert.equal(evidence(groups(tree)[0], 'a').props['aria-pressed'], true, 'removing from one dimension preserves another');
-  assert.equal(evidence(groups(tree)[3], 'b').props['aria-pressed'], true, 'switching editors preserves previous edits');
-  const legacy = renderToStaticMarkup(React.createElement(panels.StructuredReportPanel, { ...props, investigationVersion: 1 }));
-  assert.doesNotMatch(legacy, /aria-expanded|td-evidence-options/);
-  assert.match(legacy, /SUPPORTING EVIDENCE/);
+  assert.equal(evidence(view.step(0), 'a').props['aria-pressed'], true);
+  assert.equal(evidence(view.step(3), 'b').props['aria-pressed'], true);
+  const review = renderToStaticMarkup(view.step(4));
+  assert.match(review, /No conclusion selected/);
+  assert.match(review, /No evidence attached/);
+  assert.match(review, /<button[^>]*disabled=""[^>]*>Submit case report/);
+  const legacyProps = { ...props, investigationVersion: 1 };
+  const legacy = reportSearchInteraction(legacyProps);
+  const legacyReview = renderToStaticMarkup(legacy.step(4));
+  assert.match(legacyReview, /Supporting evidence/);
+  assert.doesNotMatch(legacyReview, /Attached elsewhere/);
 });
 
-test('a fully attached report keeps bilingual evidence summaries visible with no editor open', () => {
+test('a fully filled report initializes at the review with all evidence summaries and locks submission while processing', () => {
   for (language of ['zh', 'en']) {
     const markup = renderToStaticMarkup(React.createElement(panels.StructuredReportPanel, {
       investigationVersion: 2, isProcessing: true,
-      options: { availableEvidence: [{ id: 'known', label: 'Visible record' }] },
-      value: { evidenceByDimension: Object.fromEntries(REPORT_DIMENSIONS.map(key => [key, ['known']])) },
+      options: { availableEvidence: [{ id: 'known', label: 'Visible record' }], conclusions: [{ id: 'c', label: 'Who' }],
+        methods: [{ id: 'm', label: 'How' }], motives: [{ id: 'v', label: 'Why' }], timelines: [{ id: 't', label: 'When' }] },
+      value: { conclusionId: 'c', methodId: 'm', motiveId: 'v', timelineId: 't',
+        evidenceIds: ['known'], evidenceByDimension: Object.fromEntries(REPORT_DIMENSIONS.map(key => [key, ['known']])) },
       onChange() {}, onSubmit() {}, onCancel() {},
     }));
-    assert.equal([...markup.matchAll(/aria-expanded="false"/g)].length, 4);
-    assert.equal([...markup.matchAll(/class="td-evidence-options" hidden=""/g)].length, 4);
-    assert.equal([...markup.matchAll(/class="td-evidence-selection"/g)].length, 4);
-    assert.equal(markup.includes(language === 'zh' ? '已选 1 条' : 'Selected: 1'), true);
-    assert.equal([...markup.matchAll(/class="td-evidence-edit-toggle"[^>]*disabled=""/g)].length, 4);
+    assert.equal([...markup.matchAll(/Visible record/g)].length, 4);
+    assert.match(markup, /td-report-review/);
+    assert.doesNotMatch(markup, /td-report-bank/);
+    assert.match(markup, /<button[^>]*disabled=""[^>]*>(?:校验中…|Validating…)/);
   }
 });
 
@@ -301,7 +286,7 @@ function reportSearchInteraction(props) {
   let cursor = 0;
   const interactive = loadPanels({ ...React,
     useId: () => 'report-search-interaction',
-    useMemo: callback => callback(),
+    useRef: () => ({ current: null }),
     useState(initial) {
       const index = cursor++;
       if (!(index in states)) states[index] = typeof initial === 'function' ? initial() : initial;
@@ -309,7 +294,15 @@ function reportSearchInteraction(props) {
     },
   });
   const render = () => { cursor = 0; return interactive.StructuredReportPanel(props); };
-  return { render, search(query) {
+  return { render, filter(index) {
+    const filters = descendants(render(), node => node.props.className === 'td-report-filters')[0];
+    descendants(filters, node => node.type === 'button')[index].props.onClick();
+    return render();
+  }, step(index) {
+    const nav = descendants(render(), node => node.type === 'nav')[0];
+    descendants(nav, node => node.type === 'button')[index].props.onClick();
+    return render();
+  }, search(query) {
     const input = descendants(render(), node => node.type === 'input' && node.props.type === 'search')[0];
     assert.ok(input, 'report must expose its evidence search');
     input.props.onChange({ target: { value: query } });
@@ -342,7 +335,7 @@ function reportSearchFixture() {
   return { props, changes };
 }
 const reportRows = tree => descendants(tree, node => node.type === 'div' && node.props.className === 'td-report-evidence-record');
-const reportGroups = tree => descendants(tree, node => node.type === 'fieldset');
+const reportGroups = tree => descendants(tree, node => node.props.className === 'td-report-attachments');
 
 test('report body and source searches filter visible choices while preserving selected attachments through clearing', () => {
   for (language of ['zh', 'en']) {
@@ -350,7 +343,7 @@ test('report body and source searches filter visible choices while preserving se
     const initialValue = props.value;
     const snapshot = JSON.stringify(props.value);
     const view = reportSearchInteraction(props);
-    const rowsInFirstGroup = tree => reportRows(reportGroups(tree)[0]);
+    const rowsInFirstGroup = reportRows;
     let tree = view.search(language === 'zh' ? '独立的密封袋' : 'separate sealed bag');
     assert.deepEqual(rowsInFirstGroup(tree).map(row => row.key), ['sample'], 'full body text must be searchable without matching its title');
     assert.ok(renderToStaticMarkup(reportGroups(tree)[0]).includes(props.options.availableEvidence[0].label),
@@ -368,6 +361,21 @@ test('report body and source searches filter visible choices while preserving se
     assert.equal(JSON.stringify(props.value), snapshot);
     assert.equal(changes.length, 0, 'searching must not rewrite a report draft or its dimension attachments');
   }
+});
+
+test('evidence filters expose current attachments and reuse without rewriting the draft', () => {
+  language = 'en';
+  const { props, changes } = reportSearchFixture();
+  props.value.evidenceByDimension.method = ['sample'];
+  props.value.evidenceIds = ['access', 'sample'];
+  const snapshot = JSON.stringify(props.value);
+  const view = reportSearchInteraction(props);
+  assert.deepEqual(reportRows(view.filter(1)).map(row => row.key), ['access']);
+  assert.deepEqual(reportRows(view.filter(2)).map(row => row.key), ['sample']);
+  assert.deepEqual(reportRows(view.step(1)).map(row => row.key), ['access', 'sample']);
+  assert.deepEqual(reportRows(view.filter(1)).map(row => row.key), ['sample']);
+  assert.equal(JSON.stringify(props.value), snapshot);
+  assert.deepEqual(changes, []);
 });
 
 test('known records outside the authoritative report offer never enter attachment choices or full report references', () => {
@@ -391,10 +399,8 @@ test('reading a full report reference cannot bubble into its separate attachment
     const { props, changes } = reportSearchFixture();
     const snapshot = JSON.stringify(props.value);
     const view = reportSearchInteraction(props);
-    const tree = view.render();
-    const group = reportGroups(tree)[1];
-    const editor = descendants(group, node => node.type === 'div' && node.props.className === 'td-evidence-options')[0];
-    assert.equal(editor.props.hidden, false, 'the first empty dimension is available for the readback interaction');
+    const tree = view.step(1);
+    const editor = descendants(tree, node => node.props.className === 'td-report-bank')[0];
     const row = reportRows(editor).find(node => node.key === 'access');
     const attachmentButton = descendants(row, node => node.type === 'button')[0];
     const referenceElement = React.Children.toArray(row.props.children).find(node => typeof node.type === 'function');
@@ -410,7 +416,7 @@ test('reading a full report reference cannot bubble into its separate attachment
     assert.ok(markup.includes(props.expertNotes.access));
     // Native summary expansion bubbles a click through its ancestors. Exercise
     // any actual ancestor handler to catch accidental attach-on-read wiring.
-    for (const node of [summary, details, row, editor, group, tree]) {
+    for (const node of [summary, details, row, editor, tree]) {
       if (typeof node.props.onClick === 'function') node.props.onClick({ target: summary, currentTarget: node });
     }
     assert.equal(changes.length, 0);

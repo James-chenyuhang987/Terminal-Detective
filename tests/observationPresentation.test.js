@@ -57,8 +57,8 @@ test('all eight cases have distinct surface studies whose captions come only fro
       assert.doesNotMatch(serialized, /clue_id|option_id|answer|method_id|reward|support_by_dimension/);
     }
   }
-  assert.equal(variants.size, 8);
-  assert.equal(Object.keys(OBSERVATION_PRESENTATIONS).length, 8);
+  assert.equal(variants.size, 10);
+  assert.equal(Object.keys(OBSERVATION_PRESENTATIONS).length, 10);
   for (const id of ['', undefined, null, 'target_c_secret_99', 'toString', '__proto__']) assert.equal(observationPresentation(id), null);
 });
 
@@ -72,7 +72,7 @@ test('representative models have distinct geometry without animated loops, textu
     const geometry = elements(tree, element => /Geometry$/.test(String(element.type))).map(element => [element.type, element.props.args]);
     signatures.add(JSON.stringify(geometry));
   }
-  assert.equal(signatures.size, 8);
+  assert.equal(signatures.size, 10);
   assert.equal(details.default({ variant: 'unknown' }), null);
   assert.equal(details.ObservationMarkers({ presentation: observationPresentation('target_c_01'), visible: false }), null);
 });

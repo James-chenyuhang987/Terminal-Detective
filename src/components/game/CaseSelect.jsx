@@ -6,16 +6,15 @@ import Icon, { IconText } from '@/components/ui/Icon';
 import { noirColor } from '@/components/ui/palette';
 
 const DIFFICULTY_CONFIG = {
-  NORMAL: { label: 'NORMAL', color: '#8aaa91', bg: 'rgba(138, 170, 145,0.1)', stars: 1 },
-  HARD:   { label: 'HARD',   color: '#c19a63', bg: 'rgba(193, 154, 99,0.1)', stars: 2 },
-  OMEGA:  { label: 'OMEGA',  color: '#c77c78', bg: 'rgba(199, 124, 120,0.12)', stars: 3 },
+  NORMAL: { label: 'NORMAL', color: '#8aaa91', stars: 1 },
+  HARD:   { label: 'HARD',   color: '#c19a63', stars: 2 },
+  OMEGA:  { label: 'OMEGA',  color: '#c77c78', stars: 3 },
 };
 
 const CASE_COVER_ICONS = ['🏙️', '🔬', '🦋', '🧊', '🛰️', '🏛️', '🌊', '♾️'];
 
 export default function CaseSelect({ onSelect, onPlan, onBack, onResume = () => {}, onAbandonRun = null, returnToHome = false, preferredCaseId = null, profile, readOnly = false, activeRun = null, abandonBusy = false, abandonError = '', newSave = false, onOpenSaves = null }) {
   const { lang, t } = useLang();
-  const [hovered, setHovered] = useState(null);
   const [selected, setSelected] = useState(preferredCaseId);
   const [startingId, setStartingId] = useState(null);
   const [error, setError] = useState('');
@@ -85,41 +84,16 @@ export default function CaseSelect({ onSelect, onPlan, onBack, onResume = () => 
   const loc = (c, field) => (lang === 'en' && c.en && c.en[field] !== undefined) ? c.en[field] : c[field];
 
   return (
-    <div
-      className="td-case-select td-page-shell"
-      style={{
-        background: 'radial-gradient(ellipse at 50% 0%, #101e2a 0%, #08121c 60%, #08121c 100%)',
-        fontFamily: "'Courier New', monospace",
-        color: 'white',
-      }}
-    >
-      {/* Back button */}
-      <button
-        onClick={onBack}
-        disabled={abandonBusy || Boolean(startingId)}
-        className="td-case-back td-ui-button td-button-ghost td-button-compact self-start text-xs opacity-70 hover:opacity-100 transition-opacity"
-        style={{ color: '#709f9a', fontFamily: 'monospace' }}
-      >
+    <div className="td-case-select td-page-shell td-case-file-entry">
+      <button type="button" onClick={onBack} disabled={abandonBusy || Boolean(startingId)}
+        className="td-case-back td-ui-button td-button-ghost td-button-compact self-start">
         <IconText text={returnToHome ? t.backToHome : t.backToLobby} />
       </button>
 
-      {/* Header */}
       <header className="td-case-header text-center">
-        <div style={{ fontSize: '0.6rem', letterSpacing: '0.5em', color: 'rgba(112, 159, 154,0.5)', marginBottom: 8 }}>
-          <IconText text={t.selectInvestigation} />
-        </div>
-        <div style={{
-          fontSize: 'clamp(1.6rem, 4vw, 2.4rem)',
-          fontWeight: 900,
-          letterSpacing: '0.12em',
-          color: '#fff',
-        }}>
-          <IconText text={t.caseArchiveTitle} />
-        </div>
-        <div style={{ height: 2, margin: '10px auto', width: 160, background: 'linear-gradient(to right, transparent, #709f9a, transparent)', borderRadius: 2 }} />
-        <div style={{ fontSize: '0.65rem', color: 'rgba(255,255,255,0.3)', letterSpacing: '0.15em' }}>
-          <IconText text={t.caseArchiveSubtitle} />
-        </div>
+        <small className="td-case-entry-kicker"><IconText text={t.selectInvestigation} /></small>
+        <h1><IconText text={t.caseArchiveTitle} /></h1>
+        <p><IconText text={t.caseArchiveSubtitle} /></p>
         <div className="td-case-wallet"><span><Icon name="bolt" label={lang === 'zh' ? '体力' : 'Energy'} /> {profile?.energy || 0}</span><span><Icon name="coin" label={lang === 'zh' ? '金币' : 'Gold'} /> {(profile?.gold || 0).toLocaleString('en-US')}</span><span><Icon name="gem" label={lang === 'zh' ? '钻石' : 'Diamonds'} /> {(profile?.diamonds || 0).toLocaleString('en-US')}</span></div>
       </header>
 
@@ -152,8 +126,7 @@ export default function CaseSelect({ onSelect, onPlan, onBack, onResume = () => 
       <div className="td-case-grid grid grid-cols-1 md:grid-cols-3 gap-5 w-full max-w-4xl">
         {ALL_CASES.map((c, i) => {
           const difficulty = DIFFICULTY_CONFIG[c.difficulty] || DIFFICULTY_CONFIG.NORMAL;
-          const diff = { ...difficulty, color: noirColor(difficulty.color), bg: noirColor(difficulty.bg) };
-          const isHover = hovered === c.case_id;
+          const difficultyColor = noirColor(difficulty.color);
           const isSel   = selected === c.case_id;
           const title   = loc(c, 'title');
           const subtitle = loc(c, 'subtitle');
@@ -169,74 +142,18 @@ export default function CaseSelect({ onSelect, onPlan, onBack, onResume = () => 
               className={`td-ui-card td-case-card ${isSel ? 'is-selected' : ''} ${!canStart ? 'is-disabled' : ''}`}
               key={c.case_id}
               onClick={() => void handleStart(c)}
-              onMouseEnter={() => setHovered(c.case_id)}
-              onMouseLeave={() => setHovered(null)}
-              style={{
-                borderRadius: 20,
-                border: `1.5px solid ${isHover || isSel ? diff.color : 'rgba(255,255,255,0.08)'}`,
-                background: isHover
-                  ? `radial-gradient(ellipse at 50% 0%, ${diff.color}15 0%, rgba(8, 18, 28,0.95) 70%)`
-                  : 'rgba(8,16,30,0.9)',
-                boxShadow: isSel ? `inset 3px 0 0 ${diff.color}, 0 4px 16px rgba(0,0,0,0.3)` : '0 4px 16px rgba(0,0,0,0.3)',
-                padding: '28px 24px',
-                cursor: isStarting ? 'wait' : canStart ? 'pointer' : 'not-allowed',
-                transition: 'border-color 0.2s, background-color 0.2s',
-                position: 'relative',
-                overflow: 'hidden',
-              }}
+              style={{ cursor: isStarting ? 'wait' : canStart ? 'pointer' : 'not-allowed' }}
             >
-              <div style={{ fontSize: '0.55rem', color: `${diff.color}60`, letterSpacing: '0.3em', marginBottom: 12 }}>
-                CASE · {String(i + 1).padStart(2, '0')}
+              <div className="td-case-file-meta"><span>{lang === 'zh' ? '卷宗' : 'CASE'} {String(i + 1).padStart(2, '0')}</span>
+                <span style={{ color: difficultyColor }}>{lang === 'zh' ? ({ NORMAL: '普通', HARD: '困难', OMEGA: '极难' })[difficulty.label] : difficulty.label}
+                  <span aria-hidden="true">{Array.from({ length: difficulty.stars }, (_, star) => <Icon key={star} name="star" size={12} />)}</span>
+                </span>
               </div>
-
-              <div style={{ textAlign: 'center', marginBottom: 16, color: diff.color }}>
-                <Icon name={CASE_COVER_ICONS[i]} size={44} />
+              <div className="td-case-file-title"><div aria-hidden="true" className="td-case-cover-icon" style={{ color: difficultyColor }}><Icon name={CASE_COVER_ICONS[i]} size={38} /></div>
+                <div><h2><IconText text={title} /></h2><p><IconText text={subtitle} /></p></div>
               </div>
-
-              <div style={{
-                fontSize: 'clamp(1.1rem, 2.5vw, 1.4rem)',
-                fontWeight: 900,
-                color: isHover ? diff.color : '#fff',
-                letterSpacing: '0.08em',
-                marginBottom: 4,
-                transition: 'color 0.3s',
-              }}>
-                <IconText text={title} />
-              </div>
-              <div style={{ fontSize: '0.6rem', color: 'rgba(255,255,255,0.35)', letterSpacing: '0.2em', marginBottom: 12 }}>
-                <IconText text={subtitle} />
-              </div>
-
-              <div className="flex items-center gap-2 mb-3">
-                <div style={{
-                  padding: '2px 10px', borderRadius: 6,
-                  background: diff.bg,
-                  border: `1px solid ${diff.color}50`,
-                  color: diff.color,
-                  fontSize: '0.55rem', fontWeight: 900,
-                  letterSpacing: '0.15em',
-                }}>
-                  {diff.label}
-                </div>
-                <div>
-                  {Array.from({ length: diff.stars }).map((_, s) => (
-                    <Icon key={s} name="star" size={12} style={{ color: diff.color }} />
-                  ))}
-                  {Array.from({ length: 3 - diff.stars }).map((_, s) => (
-                    <Icon key={s} name="star" size={12} style={{ color: 'rgba(255,255,255,0.1)' }} />
-                  ))}
-                </div>
-              </div>
-
-              <div style={{
-                fontSize: '0.62rem', color: 'rgba(200,220,255,0.5)',
-                lineHeight: 1.6, marginBottom: 16,
-                fontFamily: 'monospace',
-              }}>
-                <IconText text={setting} />
-              </div>
-
-              <div className="flex gap-3 mb-5" style={{ fontSize: '0.55rem', color: 'rgba(255,255,255,0.3)', fontFamily: 'monospace' }}>
+              <p className="td-case-setting"><IconText text={setting} /></p>
+              <div className="td-case-stats">
                 <span><Icon name="search" /> {c.clue_dictionary.length} {t.clueStat}</span>
                 <span><Icon name="user" /> {c.npcs.length} {t.npcStat}</span>
                 <span><Icon name="map" /> {Object.keys(c.scene.zones).length} {t.zoneStat}</span>
@@ -255,20 +172,6 @@ export default function CaseSelect({ onSelect, onPlan, onBack, onResume = () => 
                   void handleStart(c);
                 }}
                 disabled={!canStart || isStarting}
-                style={{
-                  width: '100%', padding: '10px 0',
-                  borderRadius: 10,
-                  background: isHover
-                    ? `linear-gradient(90deg, ${diff.color}30, ${diff.color}15)`
-                    : 'rgba(255,255,255,0.04)',
-                  border: `1px solid ${isHover ? diff.color : 'rgba(255,255,255,0.1)'}`,
-                  color: isHover ? diff.color : 'rgba(255,255,255,0.35)',
-                  fontSize: '0.65rem', fontWeight: 900,
-                  letterSpacing: '0.2em', fontFamily: 'monospace',
-                  cursor: isStarting ? 'wait' : canStart ? 'pointer' : 'not-allowed',
-                  opacity: canStart && !isStarting ? 1 : .46,
-                  transition: 'all 0.3s',
-                }}
               >
                 <IconText text={startingId === c.case_id
                   ? t.loadingCase
@@ -296,7 +199,7 @@ export default function CaseSelect({ onSelect, onPlan, onBack, onResume = () => 
         })}
       </div>
 
-      <div style={{ marginTop: 40, fontSize: '0.55rem', color: 'rgba(255,255,255,0.18)', letterSpacing: '0.2em', textAlign: 'center' }}>
+      <div className="td-case-entry-footer">
         <IconText text={t.caseArchiveFooter.replace('{count}', String(ALL_CASES.length))} />
       </div>
       </div>

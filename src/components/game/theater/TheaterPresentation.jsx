@@ -36,8 +36,19 @@ function FieldPanel({ title, children, onClose = null, active = true, kind = '' 
     ref.current?.focus({ preventScroll: true });
     return () => { if (previous instanceof HTMLElement && previous.isConnected) previous.focus({ preventScroll: true }); };
   }, [active, kind]);
-  return <section ref={ref} tabIndex={-1} className={`td-theater-panel ${kind ? `is-${kind}` : ''}`} aria-label={title} onKeyDown={event => {
+  return <section ref={ref} tabIndex={-1} className={`td-theater-panel ${kind ? `is-${kind}` : ''}`} aria-label={title} role={kind === 'report' ? 'dialog' : undefined} aria-modal={kind === 'report' ? true : undefined} onKeyDown={event => {
     if (event.key === 'Escape' && onClose) { event.stopPropagation(); onClose(); }
+    if (kind === 'report' && event.key === 'Tab') {
+      const items = Array.from(event.currentTarget.querySelectorAll('button:not(:disabled), input:not(:disabled), summary, [href], [tabindex="0"]'))
+        .filter(element => element instanceof HTMLElement).filter(element => element.getClientRects().length > 0);
+      if (!items.length) return;
+      const current = document.activeElement;
+      if (event.shiftKey && (current === items[0] || current === event.currentTarget)) {
+        event.preventDefault(); items.at(-1)?.focus();
+      } else if (!event.shiftKey && current === items.at(-1)) {
+        event.preventDefault(); items[0].focus();
+      }
+    }
   }}><header className="td-theater-panel-heading"><h2>{title}</h2>{onClose && <button type="button" onClick={onClose} aria-label={lang === 'zh' ? '收起面板' : 'Close panel'}>✕</button>}</header><div className="td-theater-panel-body">{children}</div></section>;
 }
 
@@ -180,7 +191,7 @@ export default function TheaterPresentation({ caseData, gameState, team, active,
 
   if (failed) return <section className="td-story-theater">{unavailable}</section>;
 
-  return <section className={`td-story-theater ${panel || dialoguePanel || reportPanel ? 'has-field-panel' : ''}`} data-briefing={panel === 'arrival'} data-reduced-motion={reducedMotion} aria-label={zh ? '3D 侦探剧情现场' : '3D detective story theater'}>
+  return <section className={`td-story-theater ${panel || dialoguePanel || reportPanel ? 'has-field-panel' : ''}`} data-briefing={panel === 'arrival'} data-report-open={Boolean(reportPanel && !panel)} data-reduced-motion={reducedMotion} aria-label={zh ? '3D 侦探剧情现场' : '3D detective story theater'}>
     <div className="td-theater-viewport">{failed ? unavailable : <TheaterErrorBoundary fallback={unavailable} onFailure={handleFailure}><Suspense fallback={<LoadingScene zh={zh} />}>
       <LazyTheaterScene speakerNpcId={speakerNpcId} investigation={investigation} sfxEnabled={sfxEnabled} caseData={caseData} zoneId={zoneId} selectedNpcId={dialoguePanel && !panel && !reportPanel ? selectedNpcId : null} interactionNpcId={interactionNpcId} npcEmotionLevels={npcEmotionLevels} progress={progress} focusTargetId={panel === 'investigate' ? focusTargetId : null} focusTargetType={panel === 'investigate' ? focusTargetType : ''} overview={panel === 'arrival'} paused={movementPaused} suspended={!active || paused} quality={quality} reducedMotion={reducedMotion} onInteract={interact} onReady={handleReady} onFailure={handleFailure} controlsRef={controlsRef} spatialRef={spatialRef} onNearbyChange={setNearby} onActualMove={onActualMove} />
     </Suspense></TheaterErrorBoundary>}</div>

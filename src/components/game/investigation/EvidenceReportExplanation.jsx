@@ -7,12 +7,12 @@ const labels = lang => lang === 'zh'
   ? { opportunity: '机会', method: '手段', motive: '动机', timeline: '时间线' }
   : { opportunity: 'Opportunity', method: 'Method', motive: 'Motive', timeline: 'Timeline' };
 
-export function EvidenceRoleDisclosure({ entry = null, dimension, label, lang = 'zh' }) {
+export function EvidenceRoleDisclosure({ entry = null, dimension, label, lang = 'zh', compact = false }) {
   if (!entry || !REPORT_DIMENSIONS.includes(dimension) || !Array.isArray(entry.roles)) return null;
   const zh = lang === 'zh';
   const roles = entry.roles.filter(role => role.dimension === dimension && text(role.explanation, lang));
   return <details className="td-evidence-role">
-    <summary>{zh ? '材料作用' : 'Material role'} · {label}</summary>
+    <summary aria-label={compact ? `${zh ? '材料作用' : 'Material role'} · ${label}` : undefined}>{zh ? '材料作用' : 'Material role'}{!compact && ` · ${label}`}</summary>
     {roles.length ? roles.map((role, index) => <p key={index}>{text(role.explanation, lang)}</p>)
       : <p>{zh ? '本组可保留这份材料作为背景；系统尚未确认它对这一环节的具体支持作用。' : 'This material may remain as context in this group; the system has not identified a specific supporting role for this dimension.'}</p>}
   </details>;

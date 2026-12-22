@@ -53,6 +53,26 @@ export default function ObservationPropDetails({ variant }) {
     <Box size={[.054, .018, .07]} position={[.12, .085, .08]} color="#90ac8b" />
     <Box size={[.08, .006, .095]} position={[.12, .075, .08]} color="#1a3037" />
   </group>;
+  if (variant === 'neural-message-cache') return <group>
+    <Box size={[.38, .055, .24]} position={[0, .029, 0]} color="#33434b" />
+    <Box size={[.30, .25, .10]} position={[0, .168, -.008]} color="#6b857f" />
+    <Box size={[.255, .194, .008]} position={[0, .172, .047]} color="#102a28" />
+    {[.23, .19, .15].map(y => <group key={y}>
+      <Box size={[.025, .018, .005]} position={[-.098, y, .053]} color="#bd9a74" />
+      <Box size={[.155, .009, .004]} position={[.003, y, .053]} color="#8caa91" />
+    </group>)}
+    <Box size={[.039, .024, .004]} position={[.098, .115, .053]} color="#a9bfa9" />
+    {[-.10, -.04, .02, .08].map(x => <Box key={x} size={[.023, .007, .047]} position={[x, .059, .072]} color="#baa475" />)}
+  </group>;
+  if (variant === 'reset-control-tablet') return <group>
+    <Box size={[.36, .033, .52]} position={[0, .021, 0]} color="#444a51" />
+    <Box size={[.315, .006, .45]} position={[0, .041, 0]} color="#172632" />
+    <Box size={[.26, .004, .061]} position={[0, .045, -.151]} color="#6b7778" />
+    {Array.from({ length: 12 }, (_, index) => <Box key={index} size={[.054, .003, .05]}
+      position={[-.097 + index % 4 * .065, .046, -.028 + Math.floor(index / 4) * .066]} color={index % 3 === 0 ? '#8b8f86' : '#354750'} />)}
+    <Box size={[.043, .007, .011]} position={[0, .044, .243]} color="#a7adac" />
+    {[-1, 1].map(side => <Box key={side} size={[.019, .043, .47]} position={[side * .179, .024, 0]} color="#28323a" />)}
+  </group>;
   if (variant === 'marked-valve') return <group>
     <Cylinder radius={.055} height={.43} position={[0, .07, 0]} rotation={[0, 0, Math.PI / 2]} />
     <Cylinder radius={.035} height={.12} position={[0, .14, 0]} />

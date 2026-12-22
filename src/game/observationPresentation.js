@@ -17,6 +17,14 @@ export const OBSERVATION_PRESENTATIONS = Object.freeze({
     detail('safety', copy('保险开关没有损坏', 'The safety switch is intact'), [.12, .075, .08]),
     detail('peak', copy('峰值指示却超出刻度', 'The peak indicator exceeds its scale'), [.035, .20, -.025]),
   ], copy('从正面比较保险与峰值指示；示意刻线不代表新的测量值。', 'Compare the safety and peak indicator from the front. Sketch ticks are not additional measurements.')),
+  target_e_02: study('neural-message-cache', [
+    detail('reminders', copy('缓存中有重复付款提醒', 'Repeated payment reminders'), [0, .20, .051]),
+    detail('recipient', copy('收件人只写了一个字母', 'recipient by a single letter'), [.12, .115, .054]),
+  ], copy('从正面查看独立消息缓存舱的屏幕布局。消息原文需核验。', 'View the message cache’s screen layout from the front. Verification is required to read its contents.')),
+  target_e_04: study('reset-control-tablet', [
+    detail('reset', copy('平板显示恢复出厂设置', 'The tablet shows a factory reset'), [0, .046, -.14]),
+    detail('storage', copy('未分配存储块仍可读取', 'unallocated blocks remain readable'), [.08, .046, .075]),
+  ], copy('俯视平板的复位状态与存储区域。示意格不代表实际数据。', 'Look down at the reset and storage areas. The illustrated blocks do not represent actual data.')),
   target_f_07: study('marked-valve', [
     detail('marks', copy('新鲜压痕间距非常规则', 'Fresh impressions are regularly spaced'), [.13, .105, .055]),
     detail('crystals', copy('阀旁有少量结晶', 'A little crystal residue remains beside the valve'), [-.14, .035, .11]),

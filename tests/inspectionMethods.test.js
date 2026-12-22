@@ -251,7 +251,21 @@ for (const configuration of ['minimum-abilities', 'default-team']) {
     resolvePending();
     const answers = Object.fromEntries(Object.entries(spec.report.answers).map(([key, value]) =>
       [key, Array.isArray(value) ? value[0] : value]));
+    // A filled report can still lack a complete evidence chain. Exercise the
+    // actual rejection, persisted review, free correction and final acceptance
+    // after real preliminary checks and interviews.
+    const insufficient = { ...spec.report.support, method: spec.report.support.method.slice(0, 1) };
+    const rejected = act(run, { type: 'report', ...answers, evidence_by_dimension: insufficient });
+    assert.equal(rejected.result.is_passed, false);
+    assert.deepEqual(rejected.result.missing_dimensions, ['method']);
+    assert.deepEqual(rejected.result.penalty, { apLoss: 0, reputationLoss: 0, confusionIncrease: 0 });
+    assert.equal(rejected.run.state.action_points_left, run.state.action_points_left);
+    assert.deepEqual(rejected.run.state.unlocked_clues, run.state.unlocked_clues);
+    run = JSON.parse(serialize(rejected.run, MAX_RUN_BYTES));
+    assert.deepEqual(publicRun(run).judge_result.missing_dimensions, ['method']);
+    assert.equal(publicRun(run).investigation.report_policy.evidence_correction_available, false);
     const completed = act(run, { type: 'report', ...answers, evidence_by_dimension: spec.report.support });
+    assert.equal(completed.run.report_attempts, 2);
     assert.equal(completed.run.status, 'completed');
     assert.equal(completed.result.is_passed, true);
     assert.equal(completed.result.score, 'B');

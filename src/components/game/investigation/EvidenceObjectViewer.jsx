@@ -28,7 +28,7 @@ export function ObjectObservation({ kind, targetId = '', completed = false, labe
   const orbitRef = useRef(null);
   const viewerId = useId();
   const presentation = observationPresentation(targetId);
-  const flat = ['folded-receipt', 'particle-pallet', 'audio-fragments', 'resin-reference'].includes(presentation?.variant);
+  const flat = ['folded-receipt', 'particle-pallet', 'audio-fragments', 'resin-reference', 'reset-control-tablet'].includes(presentation?.variant);
   const pivot = flat ? .055 : .14;
   const assist = observationAssist(executor);
   const observationText = text(observation, lang);

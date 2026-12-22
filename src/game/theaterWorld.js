@@ -35,7 +35,7 @@ export const SCENE_INTERACTION_PROFILES = Object.freeze({
 
 export function sceneForZone(zoneId) {
   const id = String(zoneId || '').toLowerCase();
-  const exact = { zone_datacenter: 'datacenter', zone_lobby: 'lobby', zone_lab: 'laboratory', zone_balcony: 'balcony' };
+  const exact = { zone_datacenter: 'datacenter', zone_lobby: 'lobby', zone_lab: 'laboratory', zone_balcony: 'balcony', zone_booth3: 'laboratory', zone_backroom: 'datacenter' };
   if (Object.hasOwn(exact, id)) return exact[id];
   if (/(?:data[_-]?center|server)/.test(id)) return 'datacenter';
   if (/(?:^|[_-])(?:lab|laboratory)(?:$|[_-])/.test(id)) return 'laboratory';

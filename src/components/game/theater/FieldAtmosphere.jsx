@@ -9,8 +9,12 @@ import { sceneInteractionProfile } from '@/game/theaterWorld.js';
 import { SCENE_ART, sceneEvidenceCount } from '@/game/theaterVisuals.js';
 import { cancelDeferredDispose, deferDispose } from '@/lib/deferredDispose.js';
 
-export function FieldLighting({ sceneName, room, quality }) {
-  const art = SCENE_ART[sceneName];
+export function FieldLighting({ sceneName, room, quality, zoneId }) {
+  const base = SCENE_ART[sceneName];
+  const accents = zoneId === 'zone_booth3' ? { accent: '#d692ad', practical: '#c57399', rim: '#79b8dd' }
+    : zoneId === 'zone_bar' ? { key: '#ffe1ac', accent: '#cf8a53', practical: '#b66853' }
+      : null;
+  const art = accents ? { ...base, ...accents } : base;
   const { gl, scene } = useThree();
   useEffect(() => {
     const environment = new RoomEnvironment();
@@ -27,7 +31,7 @@ export function FieldLighting({ sceneName, room, quality }) {
   }, [gl, scene]);
   const console = room.hotspots.find(spot => spot.id === 'workstation')?.focusPosition || [-3.6, 1.2, -2.7];
   return <>
-    <NoirArchitecture room={sceneName} />
+    <NoirArchitecture room={sceneName} zoneId={zoneId} />
     <color attach="background" args={[art.background]} />
     <fog attach="fog" args={[art.background, 7.5, art.fog]} />
     <hemisphereLight args={[art.fill, '#39232a', .52]} />
