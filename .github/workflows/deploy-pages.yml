@@ -84,7 +84,7 @@ jobs:
     env:
       VITE_APP_ID: terminal-detective
       VITE_API_SERVER_URL: https://terminal-detective-codex.terminal-detective.workers.dev
-      VITE_BASE_PATH: ${{ vars.VITE_BASE_PATH }}
+      # Leave the base path unset so Vite follows GITHUB_REPOSITORY after renames.
       VITE_BUILD_SHA: ${{ github.sha }}
       VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
       VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}

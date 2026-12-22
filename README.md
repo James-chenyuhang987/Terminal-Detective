@@ -2,7 +2,7 @@
 
 Solve eight cyberpunk mysteries in a 3D browser game available in English and Simplified Chinese.
 
-**[Play](https://terminal-detective-codex.terminal-detective.workers.dev/)** · [Preview without signing in](https://terminal-detective-codex.terminal-detective.workers.dev/?preview=landing) · [Pages mirror](https://james-chenyuhang987.github.io/Terminal-Detective-codex/)
+**[Play](https://terminal-detective-codex.terminal-detective.workers.dev/)** · [Preview without signing in](https://terminal-detective-codex.terminal-detective.workers.dev/?preview=landing) · [Pages mirror](https://james-chenyuhang987.github.io/Terminal-Detective/)
 
 ![Terminal Detective home screen. A detective reaches for a sealed letter under a green lamp as rain runs down the office window.](docs/images/terminal-detective-home.jpg)
 
@@ -56,13 +56,23 @@ Open **Saved cases** to search by case or location and resume without spending m
 | Sprint | Hold `R` while moving, or double-tap the same WASD key within 300 ms and hold the second press |
 | Interact with a nearby object or person | Press `E` |
 
+## Technical overview
+
+The **frontend** uses React and Vite to load the office and investigation screens on demand. Three.js animates the detective's hand and the envelope in the opening. In the field, React Three Fiber renders the rooms and characters, while the movement system keeps the detective's feet planted through turns and changes of pace.
+
+**[Frontend architecture and 3D rendering](docs/frontend-architecture.md)**
+
+The **backend** runs on a Cloudflare Worker that verifies Firebase sign-ins and applies deterministic case rules. It records actions and results together in D1, so a player can retry after a lost response without spending action points twice. Gameplay requires no generative AI service.
+
+**[Backend architecture, case rules and cloud saves](docs/backend-architecture.md)**
+
 ## Run locally
 
 Use Node.js 22.12 or later and npm. The office preview runs without Firebase configuration, a Worker or a database.
 
 ```bash
-git clone https://github.com/James-chenyuhang987/Terminal-Detective-codex.git
-cd Terminal-Detective-codex
+git clone https://github.com/James-chenyuhang987/Terminal-Detective.git
+cd Terminal-Detective
 npm ci
 npm run dev:5177
 ```
@@ -94,8 +104,6 @@ Use `npm run preview` to serve the production build locally. Append `?preview=la
 | Cases and dialogue | [Case summaries](src/game/caseSummaries.js), [bilingual narration](src/game/narrativeEngine.js) and [investigation design notes](docs/investigation-v2.md) |
 | Rules and saves | [Investigation rules](server/investigationV2/), [Worker API](cloudflare/worker/index.js) and [save protocol](docs/backend-authority.md) |
 | Releases | [Deployment workflow](.github/workflows/deploy-pages.yml), [operations guide](cloudflare/README.md) and [changelog in Chinese](CHANGELOG.md) |
-
-React and Three.js render the game. A Cloudflare Worker verifies Firebase sign-ins, applies deterministic case rules and stores progress in D1. The browser receives the evidence the player has uncovered. The [build plugin](scripts/browser-case-projection.mjs) filters case data for the client, and the [bundle audit](scripts/check-investigation-public-build.mjs) scans for unrevealed answers. Gameplay requires no generative AI service.
 
 ## License
 

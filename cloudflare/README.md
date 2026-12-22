@@ -4,7 +4,7 @@
 
 The [Worker](worker/index.js) serves the Vite build and handles `/api/*`. Firebase Authentication identifies the player. Cloudflare D1 stores profiles, investigation state and operation receipts under the Firebase UID. The GitHub Pages mirror serves the same client and sends its API requests to the Worker.
 
-For a quick look at the game, follow the [office preview instructions](../README.md#run-locally). The steps below are for working with accounts, live investigations or deployments.
+For a quick look at the game, follow the [office preview instructions](../README.md#run-locally). See the [frontend guide](../docs/frontend-architecture.md) for rendering and the [backend guide](../docs/backend-architecture.md) for how the Worker processes an investigation. The steps below cover setup and deployment.
 
 ## Local setup
 
@@ -114,13 +114,12 @@ The [production workflow](../.github/workflows/deploy-pages.yml) runs on pushes 
 | GitHub Actions setting | Location |
 | --- | --- |
 | `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID` | Repository variables containing the public Web App settings. |
-| `VITE_BASE_PATH` | Optional repository variable for the Pages subpath. Vite derives the repository path when unset in Actions. |
 | `CLOUDFLARE_API_TOKEN` | Repository secret with permission to deploy this Worker. |
 | `CLOUDFLARE_ACCOUNT_ID` | Repository secret or variable for the target account. |
 
 1. **Validate.** The Worker job checks credentials and installs dependencies. `npm run cloudflare:deploy` runs tests, type checking, lint, the security scan, release validation, the production build, the [public bundle audit](../scripts/check-investigation-public-build.mjs), a Wrangler dry run and `npm run auth:check` before publishing.
 2. **Publish the Worker.** Wrangler ships the API and static assets together with `VITE_API_SERVER_URL=same-origin`. The workflow checks the published site and API before starting the Pages job.
-3. **Publish Pages.** The second job builds the client with the Worker origin as its API URL. It checks the bundle, deploys the mirror and tests the exact Pages URL including the repository subpath. A failed check marks the job as failed. It does not roll back a published site.
+3. **Publish Pages.** The second job builds the client with the Worker origin as its API URL. [Vite](../vite.config.js) derives the asset path from `GITHUB_REPOSITORY`, so a rename takes effect on the next build. The job checks the bundle, deploys the mirror and tests the exact Pages URL including the repository subpath. A failed check marks the job as failed. It does not roll back a published site.
 
 For a local dry run, use `npm run cloudflare:check`. For a manual Worker release, `npm run cloudflare:deploy` runs the same preflight checks and publishes the Worker. Run the post-deployment checks separately. The Pages mirror has its own deployment job.
 

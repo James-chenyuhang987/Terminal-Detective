@@ -6,6 +6,8 @@
 
 ### 2026-12-22
 
+- 在 README 的技术概览中加入英文[前端架构](docs/frontend-architecture.md)和[后端架构](docs/backend-architecture.md)文档。用页面关系图说明实时渲染与操作流程，用取证时序图说明核验报价、存档写入和断线重试。已检查两张图的渲染及四份英文文档的链接。
+- 仓库改名为 `Terminal-Detective` 后，同步更新克隆命令和 Pages 地址。[发布工作流](.github/workflows/deploy-pages.yml)改用 Vite 从当前仓库名推导 Pages 资源路径，修复旧路径下脚本返回 404 的问题。已在本地模拟新路径构建并验证开信及示例存档，新增仓库改名和站点根路径回归测试。1,445 项测试、类型检查、Lint、安全检查及生产构建通过。
 - 将[项目 README](README.md) 与 [Cloudflare 部署指南](cloudflare/README.md) 统一为英文。首页加入 [1920×1080 英文版实机截图](docs/images/terminal-detective-home.jpg)、免登录序幕预览、八案简介和操作说明。更新本地启动、存档恢复和发布步骤，标明已停用的 `detectiveRules` 接口。
 - 在 Chromium 验证本地与线上预览均可打开委托信和示例存档，未请求玩家档案。检查两份 README 的桌面与手机宽度排版、截图加载和链接。1,444 项测试、类型检查、Lint、安全检查、生产构建及差异检查通过。
 - 新增署名 James Chen 的 [MIT 软件许可证](LICENSE)及[版权与授权范围](COPYRIGHT.md)，明确原创代码和技术文档的开放授权，以及原创游戏美术、角色、剧情和案件内容的版权归属。同步更新 README 和电影道具资源的授权说明。

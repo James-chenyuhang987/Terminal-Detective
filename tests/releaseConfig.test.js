@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { mkdtemp, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -179,6 +180,23 @@ test('release configuration rejects unterminated JSONC comments', () => {
 const workflow = readFileSync(new URL('../.github/workflows/deploy-pages.yml', import.meta.url), 'utf8');
 const [workerJob, pagesJob] = workflow.split('\n  deploy-pages:');
 const workerOrigin = 'https://terminal-detective-codex.terminal-detective.workers.dev';
+
+test('Pages follows the repository name after a rename while the Worker stays at the root', () => {
+  assert.doesNotMatch(pagesJob, /VITE_BASE_PATH/);
+  assert.match(workerJob, /VITE_BASE_PATH: \/\s/);
+  // Import each config in a clean process. Vite reads the environment at module load.
+  const baseFor = (repository, base = '') => execFileSync(process.execPath, [
+    '--input-type=module', '-e', "import config from './vite.config.js'; process.stdout.write(config.base)",
+  ], {
+    cwd: new URL('../', import.meta.url),
+    encoding: 'utf8',
+    env: { ...process.env, GITHUB_ACTIONS: 'true', GITHUB_REPOSITORY: repository,
+      VITE_BASE_PATH: base, VITE_BUILD_SHA: 'test' },
+  });
+  assert.equal(baseFor('owner/renamed-game'), '/renamed-game/');
+  assert.equal(baseFor('owner/owner.github.io'), '/');
+  assert.equal(baseFor('owner/renamed-game', '/'), '/');
+});
 
 test('Worker release uses the strict Node smoke gate after the full deploy command', () => {
   assert.match(workerJob, /run: npm run cloudflare:deploy/);
