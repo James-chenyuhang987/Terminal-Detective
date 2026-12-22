@@ -48,6 +48,7 @@ export default function CaseSelect({ onSelect, onPlan, onBack, onResume = () => 
       if (result?.error) {
         startingRef.current = false;
         setStartingId(null);
+        if (result.error === 'cancelled') return;
         if (result.error === 'active_run_exists') {
           setRunBlocked(true);
           setError(lang === 'zh' ? '云端还有未结束的调查，请先处理当前调查后再进入所选案件。' : 'A cloud investigation is still open. Resolve it before entering the selected case.');

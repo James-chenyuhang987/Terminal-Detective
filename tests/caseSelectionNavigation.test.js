@@ -127,7 +127,7 @@ function appHarness({ activeRun = makeRun(), selectedCase = originalCase, saved 
   return { state, bindings, call };
 }
 
-function selectionHarness(app) {
+function selectionHarness(app, { cancelBriefing = false } = {}) {
   const state = { blocked: Boolean(app.state.activeRun), selected: app.state.preferred, starting: null, error: '' };
   const bindings = {
     supportedInvestigationVersions: [1],
@@ -139,7 +139,7 @@ function selectionHarness(app) {
     onSelect: async caseData => {
       const pending = app.call('requestCaseSelect', caseData);
       if (app.state.narrative?.kind === 'briefing') {
-        await app.call('completeEntryNarrative');
+        await app.call(cancelBriefing ? 'cancelEntryNarrative' : 'completeEntryNarrative');
         if (app.state.narrativeError) return { error: 'active_run_exists' };
       }
       return pending;
@@ -147,6 +147,18 @@ function selectionHarness(app) {
   };
   return { state, call: (name, ...args) => handler(selection, name, bindings)(...args) };
 }
+
+test('cancelling the briefing keeps the chosen card, releases Start and shows no failure', async () => {
+  const app = appHarness({ activeRun: null, selectedCase: null });
+  app.bindings.setScreen('CASE_SELECT');
+  const select = selectionHarness(app, { cancelBriefing: true });
+  await select.call('handleStart', targetCase);
+  assert.equal(select.state.starting, null);
+  assert.equal(select.state.selected, targetCase.case_id);
+  assert.equal(select.state.error, '');
+  assert.equal(app.state.screen, 'CASE_SELECT');
+  assert.deepEqual(app.state.calls, []);
+});
 
 test('Home case navigation honors a different selected story even with a suspended Neon case', async () => {
   const app = appHarness();

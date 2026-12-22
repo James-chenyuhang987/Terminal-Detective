@@ -64,7 +64,7 @@ function harness({ activeRun = oldRun, selectedCase = ALL_CASES[0], response, lo
     setAgentStrategy: value => { state.strategy = value; },
     setNewSaveMode: value => { state.newSave = value; },
     setSaveBusy: value => { state.busy = value; }, setSaveError: value => { state.error = value; },
-    setNarrativeError() {}, setEntryNarrative() {}, setAbandonRunError() {},
+    setNarrativeError() {}, setNarrativeBusy() {}, setEntryNarrative(value) { bindings.entryNarrative = value; }, setAbandonRunError() {},
     setPreferredCaseId: value => { state.preferred = value; },
     setLobbyReturnScreen: value => { state.lobbyReturn = value; }, setCaseSelectReturnScreen() {},
     setLobbyPreviewRun: value => { state.previewActiveRun = value; },
@@ -143,6 +143,26 @@ test('new investigation uses the default team and explicitly creates a separate 
   assert.equal(app.state.epoch, 1);
   assert.equal(app.state.screen, 'GAME');
   assert.equal(app.bindings.newSaveIntentRef.current, false);
+});
+
+test('retry after an uncertain start keeps the briefing receipt and does not query the superseded save', async () => {
+  const app = harness();
+  await app.call('openCasesWithSavedTeam');
+  const attempts = [];
+  app.bindings.command = async (type, args, attempt) => {
+    attempts.push(attempt);
+    if (attempts.length === 1) throw Object.assign(new Error('offline'), { code: 'PROFILE_COMMAND_PENDING' });
+    return { profile: {}, active_run: nextRun, run: nextRun };
+  };
+  const selection = app.call('requestCaseSelect', ALL_CASES[1]);
+  await app.call('completeEntryNarrative');
+  assert.equal(app.state.screen, 'CASE_SELECT');
+  await app.call('completeEntryNarrative');
+  assert.equal((await selection).run.id, nextRun.id);
+  assert.ok(attempts[0]);
+  assert.strictEqual(attempts[0], attempts[1]);
+  assert.equal(app.state.reconciliations.length, 1);
+  assert.equal(app.state.screen, 'GAME');
 });
 
 test('new save intent also prevents silently resuming an older save of the same case', async () => {

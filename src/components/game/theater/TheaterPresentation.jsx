@@ -23,8 +23,17 @@ function LoadingScene({ zh }) {
   return <div className="td-theater-loading" role="status"><span aria-hidden="true">◈</span><strong>{zh ? '正在搭建案发现场…' : 'Preparing the crime scene…'}</strong><p>{zh ? '正在加载 3D 场景与角色，调查进度会自动保存。' : 'Loading 3D rooms and characters. Investigation progress is saved automatically.'}</p></div>;
 }
 
-function SceneUnavailable({ zh }) {
-  return <div className="td-theater-unavailable" role="alert"><small>3D · {zh ? '现场暂不可用' : 'SCENE UNAVAILABLE'}</small><h2>{zh ? '调查进度已安全保存' : 'Your investigation is safe'}</h2><p>{zh ? '设备可能不支持 WebGL、图形上下文已丢失，或场景资源加载失败。请刷新页面或更换支持 WebGL 的设备后继续。' : 'WebGL may be unavailable, the graphics context was lost, or scene assets failed to load. Refresh the page or use a WebGL-capable device to continue.'}</p></div>;
+function SceneUnavailable({ zh, onRetry, onHome }) {
+  return <div className="td-theater-unavailable" role="alert">
+    <small>3D · {zh ? '现场暂不可用' : 'SCENE UNAVAILABLE'}</small>
+    <h2>{zh ? '现场画面已中断' : 'Scene interrupted'}</h2>
+    <p>{zh ? '重新加载现场不会重复开案或消耗体力。如果仍无法显示，请检查网络和浏览器的 WebGL 支持。'
+      : 'Reloading the scene costs no energy and keeps this investigation open. If it fails again, check your connection and WebGL support.'}</p>
+    <div className="td-theater-recovery">
+      <button type="button" className="is-primary" onClick={onRetry}>{zh ? '重新加载现场' : 'Reload scene'}</button>
+      {onHome && <button type="button" onClick={onHome}>{zh ? '返回主页' : 'Back home'}</button>}
+    </div>
+  </div>;
 }
 
 function FieldPanel({ title, children, onClose = null, active = true, kind = '' }) {
@@ -80,7 +89,7 @@ function FieldObjective({ busy, phase, zoneId, investigation, lang }) {
   </div>;
 }
 
-export default function TheaterPresentation({ caseData, gameState, team, active, busy, paused, selectedNpcId, speakerNpcId = undefined, npcEmotionLevels, quality, spatialRef, investigation = null, sfxEnabled = true, fieldPanel = null, onInspect = null, onActualMove = null, crisisPending = false, guide = null, dialoguePanel, reportPanel, toolsPanel, brief, lines, streamingText, phase, canAbort, onAbort, onExecute, onTalk, onCloseDialogue, onOpenTools, onCloseTools, onReport, onCommand, onGuide, onEnd }) {
+export default function TheaterPresentation({ caseData, gameState, team, active, busy, paused, selectedNpcId, speakerNpcId = undefined, npcEmotionLevels, quality, spatialRef, investigation = null, sfxEnabled = true, fieldPanel = null, onInspect = null, onActualMove = null, crisisPending = false, guide = null, dialoguePanel, reportPanel, toolsPanel, brief, lines, streamingText, phase, canAbort, onAbort, onExecute, onTalk, onCloseDialogue, onOpenTools, onCloseTools, onReport, onCommand, onGuide, onEnd, onHome = null }) {
   const { lang } = useLang();
   const zh = lang === 'zh';
   const [failed, setFailed] = useState(false);
@@ -157,7 +166,11 @@ export default function TheaterPresentation({ caseData, gameState, team, active,
     return () => { document.removeEventListener('pointerdown', dismiss); document.removeEventListener('keydown', dismiss, true); };
   }, []);
   const handleReady = useCallback(() => setReadyZone(zoneId), [zoneId]);
-  const handleFailure = useCallback(() => setFailed(true), []);
+  const handleFailure = useCallback(() => {
+    setReadyZone(null);
+    setNearby(null);
+    setFailed(true);
+  }, []);
   const interact = useCallback(target => {
     const intent = resolveTheaterInteraction(target, caseData.npcs, movementPaused);
     if (intent?.type === 'talk') {
@@ -179,7 +192,7 @@ export default function TheaterPresentation({ caseData, gameState, team, active,
   const nearbyLabel = nearby?.kind === 'npc'
     ? `${zh ? '交谈' : 'Talk'} · ${caseData.npcs.find(npc => npc.npc_id === nearby.npcId)?.name || ''}`
     : nearby?.kind === 'door' ? (zh ? '查看区域通道' : 'Inspect room routes') : (zh ? (nearby?.presentationLabel || '检查调查点') : (nearby?.presentationLabelEn || 'Inspect investigation point'));
-  const unavailable = <SceneUnavailable zh={zh} />;
+  const unavailable = <SceneUnavailable zh={zh} onRetry={() => setFailed(false)} onHome={reportPanel ? onHome : null} />;
   const execute = () => {
     closePanel();
     onExecute();
@@ -192,9 +205,9 @@ export default function TheaterPresentation({ caseData, gameState, team, active,
   if (failed) return <section className="td-story-theater">{unavailable}</section>;
 
   return <section className={`td-story-theater ${panel || dialoguePanel || reportPanel ? 'has-field-panel' : ''}`} data-briefing={panel === 'arrival'} data-report-open={Boolean(reportPanel && !panel)} data-reduced-motion={reducedMotion} aria-label={zh ? '3D 侦探剧情现场' : '3D detective story theater'}>
-    <div className="td-theater-viewport">{failed ? unavailable : <TheaterErrorBoundary fallback={unavailable} onFailure={handleFailure}><Suspense fallback={<LoadingScene zh={zh} />}>
+    <div className="td-theater-viewport"><TheaterErrorBoundary fallback={unavailable} onFailure={handleFailure}><Suspense fallback={<LoadingScene zh={zh} />}>
       <LazyTheaterScene speakerNpcId={speakerNpcId} investigation={investigation} sfxEnabled={sfxEnabled} caseData={caseData} zoneId={zoneId} selectedNpcId={dialoguePanel && !panel && !reportPanel ? selectedNpcId : null} interactionNpcId={interactionNpcId} npcEmotionLevels={npcEmotionLevels} progress={progress} focusTargetId={panel === 'investigate' ? focusTargetId : null} focusTargetType={panel === 'investigate' ? focusTargetType : ''} overview={panel === 'arrival'} paused={movementPaused} suspended={!active || paused} quality={quality} reducedMotion={reducedMotion} onInteract={interact} onReady={handleReady} onFailure={handleFailure} controlsRef={controlsRef} spatialRef={spatialRef} onNearbyChange={setNearby} onActualMove={onActualMove} />
-    </Suspense></TheaterErrorBoundary>}</div>
+    </Suspense></TheaterErrorBoundary></div>
 
     <div className="td-theater-vignette" aria-hidden="true" />
     <FieldBearing controlsRef={controlsRef} zh={zh} />

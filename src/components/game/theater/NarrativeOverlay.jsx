@@ -4,7 +4,7 @@ import './narrative.css';
 import { usePresentationMotion } from '@/components/ui/usePresentationMotion';
 
 export default function NarrativeOverlay({ title, text, lang, active = true, busy = false, error = '', onComplete,
-  onCancel = null, onHome = null, onSettings = null, restoreFocusSelector = '', inOffice = false }) {
+  onCancel = null, cancelLabel = '', onHome = null, onSettings = null, restoreFocusSelector = '', inOffice = false }) {
   const zh = lang !== 'en';
   const titleId = useId();
   const textId = useId();
@@ -12,7 +12,7 @@ export default function NarrativeOverlay({ title, text, lang, active = true, bus
   const [reveal, setReveal] = useState({ count: 0, complete: false, instant: false });
   const { foreground, reducedMotion } = usePresentationMotion();
   const characters = Array.from(text);
-  const complete = reveal.complete || reducedMotion;
+  const complete = reveal.complete || reducedMotion || Boolean(error);
   const visibleCount = complete ? characters.length : Math.min(reveal.count, characters.length);
   const instant = reducedMotion || reveal.instant === true;
 
@@ -65,7 +65,7 @@ export default function NarrativeOverlay({ title, text, lang, active = true, bus
         <button type="button" autoFocus onClick={() => setReveal({ count: characters.length, complete: true, instant: true })} disabled={instant || busy}>{zh ? '显示全文' : 'Show all'}</button>
         <button type="button" className="is-primary" onClick={onComplete} disabled={!complete || busy}>{busy ? (zh ? '正在进入…' : 'Entering…') : (zh ? '继续' : 'Continue')}</button>
         <button type="button" onClick={onComplete} disabled={busy}>{zh ? '跳过' : 'Skip'}</button>
-        {onCancel && <button type="button" onClick={onCancel} disabled={busy}>{zh ? '返回主页' : 'Back home'}</button>}
+        {onCancel && <button type="button" onClick={onCancel} disabled={busy}>{cancelLabel || (zh ? '返回主页' : 'Back home')}</button>}
       </div>
       {(onHome || onSettings) && <nav aria-label={zh ? '剧情呈现控制' : 'Narrative presentation controls'}>
         {onHome && <button type="button" onClick={onHome}>{zh ? '主页 / 暂停' : 'Home / Suspend'}</button>}

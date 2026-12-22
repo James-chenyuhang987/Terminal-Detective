@@ -200,6 +200,8 @@
 .td-theater-loading p, .td-theater-unavailable p { max-width: 480px; font-size: 14px; line-height: 1.8; }
 .td-theater-unavailable h2 { font-size: 26px; }
 .td-theater-unavailable small { color: var(--ice); }
+.td-theater-unavailable { overflow: auto; justify-content: safe center; padding-bottom: var(--bottom); }
+.td-theater-recovery { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
 
 /* Public object scanner. Keep shared investigation panel styles intact. */
 .td-story-theater .td-field-desk { color: var(--paper); padding: 0; min-width: 0; font-size: 13px; }

@@ -267,7 +267,7 @@ export default function TerminalDetective() {
     setScreen('GAME');
   };
 
-  const handleCaseSelect = async (caseData) => {
+  const handleCaseSelect = async (caseData, briefing = null) => {
     const createSave = multiSaveEnabled && newSaveIntentRef.current;
     if (selectedCase && !createSave) {
       if (selectedCase.case_id !== caseData.case_id) return { error: 'active_run_exists' };
@@ -286,15 +286,19 @@ export default function TerminalDetective() {
         resumeCloudRun(activeRun);
         return { run: activeRun };
       }
-      if (createSave) await reconcileSelectedRun();
+      // After a lost response the server may already have switched saves.
+      // Retrying must not try to reconcile the previously selected run again.
+      if (createSave && !briefing?.startAttempt) await reconcileSelectedRun();
       if (navigation !== navigationRef.current) return { error: 'cancelled' };
+      if (createSave && briefing) briefing.startAttempt ||= {};
       const teamConfig = teamIntentRef.current || profile?.saved_team_config;
       const result = await command('start_case', {
         case_id: caseData.case_id, ...(teamConfig ? { team_config: teamConfig } : {}),
         ...(supportedInvestigationVersions.includes(2) ? { investigation_version: 2 } : {}),
         ...(createSave ? { new_save: true } : {}),
-      });
+      }, briefing?.startAttempt);
       if (navigation !== navigationRef.current) return { error: 'cancelled' };
+      if (briefing && result?.error && !result.pending) briefing.startAttempt = null;
       if (result?.pending || (createSave && result?.error)) return { ...result, error: result?.error || 'cloud_run_unavailable' };
       if (!result?.active_run) return { ...result, error: result?.error || 'cloud_run_unavailable' };
       if (result.active_run.case_id !== caseData.case_id) return { ...result, error: 'active_run_exists' };
@@ -331,7 +335,6 @@ export default function TerminalDetective() {
     request?.resolve({ error: 'cancelled' });
     setEntryNarrative(null);
     setNarrativeError('');
-    setPreferredCaseId(null);
     setScreen(entryReturnScreenRef.current || 'HOME');
   };
 
@@ -350,11 +353,18 @@ export default function TerminalDetective() {
     try {
       // Set before selecting the run: its stable owner consumes this only at initialization.
       briefedRunRef.current = true;
-      const result = await handleCaseSelect(request.caseData);
+      const result = await handleCaseSelect(request.caseData, request);
       if (navigation !== navigationRef.current) return;
       if (result?.error) {
         briefedRunRef.current = false;
-        setNarrativeError(lang === 'en' ? 'Unable to enter. Check your energy and profile sync, then retry or return home.' : '暂时无法进入，请检查体力与档案同步后重试，或返回主页。');
+        const messages = {
+          save_library_full: ['存档已满。请返回存档库，先结算一份已有调查。', 'Your save library is full. Settle an existing investigation before starting another.'],
+          selection_changed: ['调查已保存，请从存档库选择该存档继续。', 'The investigation was saved. Select it in the save library to continue.'],
+          insufficient_energy: ['体力不足，请返回侦探之家补给。', 'Not enough energy. Return home to replenish it.'],
+          readonly: ['档案当前为只读，请先恢复同步。', 'Your profile is read-only. Restore sync first.'],
+        };
+        setNarrativeError(messages[result.error]?.[lang === 'en' ? 1 : 0]
+          || (lang === 'en' ? 'Unable to enter. Check your profile sync and try again.' : '暂时无法进入，请检查档案同步后重试。'));
         return;
       }
       briefingRequestRef.current = null;
@@ -363,7 +373,9 @@ export default function TerminalDetective() {
     } catch (cause) {
       if (navigation !== navigationRef.current) return;
       briefedRunRef.current = false;
-      setNarrativeError(publicErrorMessage(cause, lang));
+      setNarrativeError(cause?.code === 'PROFILE_COMMAND_PENDING' && request.startAttempt
+        ? (lang === 'en' ? 'Start not confirmed. Reconnect and press Continue to check the same save, or check your save library.' : '开案结果待确认。联网后点「继续」核对本次开案，或到存档库查看。')
+        : publicErrorMessage(cause, lang));
     } finally {
       request.confirming = false;
       if (navigation === navigationRef.current) setNarrativeBusy(false);
@@ -679,6 +691,7 @@ export default function TerminalDetective() {
         key={entryNarrative.kind === 'briefing' ? entryNarrative.caseData.case_id : 'prologue'}
         {...(entryNarrative.kind === 'briefing' ? caseBriefingNarrative(entryNarrative.caseData, lang) : worldNarrative(lang))}
         lang={lang} busy={narrativeBusy} error={narrativeError}
+        cancelLabel={prologue ? undefined : lang === 'zh' ? '返回上一步' : 'Go back'}
         onComplete={completeEntryNarrative} onCancel={cancelEntryNarrative}
       />}
       {showModeChooser && (

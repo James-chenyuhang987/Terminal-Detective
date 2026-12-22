@@ -25,6 +25,31 @@ const canvas = findNodes(source, node => ts.isJsxOpeningElement(node) && node.ta
 const fallback = canvas.attributes.properties.find(attribute => attribute.name?.getText() === 'fallback').initializer.expression;
 const assetBoundaryNode = findNodes(source, node => ts.isClassDeclaration(node) && node.name?.text === 'TheaterAssetErrorBoundary')[0];
 
+test('context loss during a report offers in-place retry and a way Home without the hidden toolbar', () => {
+  const view = ts.createSourceFile('TheaterPresentation.jsx', readFileSync(new URL('../src/components/game/theater/TheaterPresentation.jsx', import.meta.url), 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.JSX);
+  const fallbackView = evaluate(findNodes(view, node => ts.isFunctionDeclaration(node) && node.name?.text === 'SceneUnavailable')[0], { React });
+  const init = name => findNodes(view, node => ts.isVariableDeclaration(node) && node.name.getText() === name)[0].initializer;
+  for (const zh of [true, false]) {
+    const events = [];
+    const actions = {
+      setReadyZone: value => events.push(['ready', value]),
+      setNearby: value => events.push(['nearby', value]),
+      setFailed: value => events.push(['failed', value]),
+      onHome: () => events.push(['home']),
+    };
+    evaluate(init('handleFailure'), { useCallback: fn => fn, ...actions })();
+    assert.deepEqual(events, [['ready', null], ['nearby', null], ['failed', true]]);
+    const render = reportPanel => evaluate(init('unavailable'), { React, zh, reportPanel, SceneUnavailable: fallbackView, ...actions });
+    assert.equal(render(null).props.onHome, null);
+    const alert = fallbackView(render({}).props);
+    const buttons = alert.props.children.at(-1).props.children;
+    assert.equal(buttons[0].props.children, zh ? '重新加载现场' : 'Reload scene');
+    buttons[0].props.onClick();
+    buttons[1].props.onClick();
+    assert.deepEqual(events.slice(3), [['failed', false], ['home']]);
+  }
+});
+
 test('Canvas fallback is inert native content, even though fiber mounts it on working WebGL devices', () => {
   const tags = findNodes(fallback, node => ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node));
   assert.ok(tags.length > 0);

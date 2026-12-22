@@ -1546,6 +1546,7 @@ export default function HolographicLobby({ profile, readOnly = false, previewAct
               const result = await onDeploy(renderedStrategy, deploymentSnapshot.config);
               if (result?.error) {
                 clearDeployment();
+                if (result.error === 'cancelled') return;
                 const message = result.error === 'insufficient_energy'
                   ? (lang === 'zh' ? `体力不足，需要 ${result.cost} 点体力` : `Not enough energy. ${result.cost} required.`)
                   : (lang === 'zh' ? '案件启动失败，请重试' : 'Unable to start case. Please retry.');

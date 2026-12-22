@@ -1755,6 +1755,7 @@ export default function InvestigationTerminal({ agentStrategy, authoritativeRun 
         <AgentSynergyFX event={synergyEvent} />
 
         {theaterMode && <TheaterPresentation
+          onHome={onOpenHome || onBackToLobby}
           caseData={caseData}
           gameState={gameState}
           team={activeAgentStrategy.team}

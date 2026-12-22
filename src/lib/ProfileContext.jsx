@@ -132,6 +132,9 @@ export function ProfileProvider({ children }) {
   const activeRunRef = useRef(null);
   const savedRunsRef = useRef([]);
   const queueRef = useRef(Promise.resolve());
+  // The online listener may finish a paid start and clear the journal while
+  // its briefing is still open. Keep that briefing tied to the same receipt.
+  const startReceiptsRef = useRef(new WeakMap());
   const lifecycleRef = useRef(0);
   const requestControllersRef = useRef(new Set());
   const replayFlightRef = useRef(createSingleFlight());
@@ -405,24 +408,31 @@ export function ProfileProvider({ children }) {
     updatePendingCount,
   ]);
 
-  const runCommand = useCallback(async (intent, ownerUid, generation) => {
+  const runCommand = useCallback(async (intent, ownerUid, generation, startAttempt) => {
     if (!isCurrentOwner(ownerUid, generation)) throw profileError('PROFILE_REQUEST_CANCELLED');
     if (['loading', 'readonly', 'storage_unavailable', 'recovery'].includes(syncStatusRef.current)) {
       throw profileError(syncStatusRef.current === 'readonly' ? 'SESSION_TAKEN' : 'PROFILE_SYNC_BLOCKED');
     }
     if (!ownerUid || !profileRef.current) throw profileError('PROFILE_NOT_LOADED');
     try {
+      const receipts = startReceiptsRef.current;
+      const original = receipts.get(startAttempt);
       const existing = updatePendingCount(ownerUid, generation);
       if (existing.length) {
-        const retryingSameIntent = JSON.stringify(existing[0].command) === JSON.stringify(intent);
+        const retryingSameIntent = original ? existing[0].operationId === original.operationId
+          : JSON.stringify(existing[0].command) === JSON.stringify(intent);
+        if (startAttempt && retryingSameIntent) receipts.set(startAttempt, existing[0]);
         const recovered = await replayWal(ownerUid, generation);
         if (retryingSameIntent && recovered) return recovered;
       }
       if (!isCurrentOwner(ownerUid, generation)) throw profileError('PROFILE_REQUEST_CANCELLED');
-      appendProfileCommand({
+      // The Worker validates both the original revision and the exact command.
+      // Rebuilding either from the refreshed profile would invalidate the retry.
+      const entry = appendProfileCommand(receipts.get(startAttempt) || {
         ownerUid, lineageId: sessionIdRef.current, command: intent,
         baseRevision: Number(profileRef.current.profile_revision) || 0,
       });
+      if (startAttempt) receipts.set(startAttempt, entry);
       updatePendingCount(ownerUid, generation);
       changeSyncStatus('pending', ownerUid, generation);
       let confirmed = await replayWal(ownerUid, generation);
@@ -438,11 +448,12 @@ export function ProfileProvider({ children }) {
     }
   }, [changeSyncStatus, isCurrentOwner, replayWal, setFailureState, updatePendingCount]);
 
-  const command = useCallback((type, args = {}) => {
+  const command = useCallback((type, args = {}, startAttempt = null) => {
     const ownerUid = ownerRef.current;
     const generation = lifecycleRef.current;
     const intent = profileCommand(type, args);
-    const pending = queueRef.current.catch(() => {}).then(() => runCommand(intent, ownerUid, generation));
+    const attempt = type === 'start_case' && intent.new_save ? startAttempt : null;
+    const pending = queueRef.current.catch(() => {}).then(() => runCommand(intent, ownerUid, generation, attempt));
     queueRef.current = pending;
     return pending;
   }, [runCommand]);
@@ -503,6 +514,7 @@ export function ProfileProvider({ children }) {
     for (const controller of requestControllersRef.current) controller.abort();
     requestControllersRef.current.clear();
     queueRef.current = Promise.resolve();
+    startReceiptsRef.current = new WeakMap();
     replayFlightRef.current.clear();
     claimFlightRef.current.clear();
     const ownerUid = isAuthenticated && user?.id ? user.id : '';

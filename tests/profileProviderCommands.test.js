@@ -6,6 +6,8 @@ import ts from 'typescript';
 import * as journal from '../src/game/profileCommands.js';
 import { normalizeProfile } from '../src/game/homeProgress.js';
 import { createSingleFlight } from '../src/lib/singleFlight.js';
+import { handleProfileFunction } from '../cloudflare/worker/profile.js';
+import { authorityDB, request, session } from './cloudflareAuthorityDB.js';
 
 const tree = ts.createSourceFile('ProfileContext.jsx', readFileSync(new URL('../src/lib/ProfileContext.jsx', import.meta.url), 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.JSX);
 const providerIndex = tree.statements.findIndex(node => ts.isFunctionDeclaration(node) && node.name.text === 'ProfileProvider');
@@ -168,6 +170,44 @@ test('lost response remains pending; same intent reuses original operation/revis
   assert.deepEqual(calls[0], calls[2]);
   assert.equal(journal.readProfileCommands('owner-a', app.store).length, 0);
   app.unmount();
+});
+
+test('a paid briefing survives background confirmation without charging twice, even for same-case saves', async () => {
+  const DB = authorityDB({ energy: 120 });
+  const starts = [];
+  const app = harness(async (action, args) => {
+    const response = await handleProfileFunction(request({ action, ...args }), { DB }, session);
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    body.account = { id: 'owner-a' };
+    if (args.command?.type === 'start_case') {
+      starts.push(args);
+      if (starts.length === 1) throw failure('PROFILE_NETWORK', 0);
+    }
+    return body;
+  });
+  await app.flush();
+  const intent = { case_id: 'Lvl_03', investigation_version: 2, new_save: true };
+  const briefing = {};
+  await assert.rejects(app.value.command('start_case', intent, briefing), { code: 'PROFILE_COMMAND_PENDING' });
+  assert.equal(DB.count('player_runs'), 1);
+  app.poll();
+  await app.flush();
+  assert.equal(app.value.pendingCount, 0);
+  assert.equal(app.value.profile.energy, 110);
+  const savedId = app.value.activeRun.id;
+  const retry = await app.value.command('start_case', intent, briefing);
+  assert.equal(retry.active_run.id, savedId);
+  assert.equal(retry.profile.energy, 110);
+  assert.equal(DB.count('player_runs'), 1);
+  assert.equal(starts.length, 3);
+  assert.deepEqual(starts[2], starts[0]);
+  const fresh = await app.value.command('start_case', intent, {});
+  assert.notEqual(fresh.active_run.id, savedId);
+  assert.equal(fresh.profile.energy, 100);
+  assert.equal(DB.count('player_runs'), 2);
+  app.unmount();
+  DB.sqlite.close();
 });
 
 test('reload claims a new game session but replays unchanged receipt and restores active run', async () => {
