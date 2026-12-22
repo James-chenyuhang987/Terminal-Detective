@@ -129,7 +129,7 @@ export async function runProductionSmoke(options = {}) {
             if (response.status === 403) fail(requestStage, 'forbidden', false, { httpStatus: 403 });
             if (response.status >= 300 && response.status < 400) fail(requestStage, 'unexpected_redirect', false, { httpStatus: response.status });
             if (response.status >= 400 && response.status < 500 && response.status !== 429
-              && !(response.status === 404 && ['entry-script', 'stylesheet', 'module-preload'].includes(requestStage))) {
+              && !(response.status === 404 && ['entry-script', 'boot-recovery', 'stylesheet', 'module-preload'].includes(requestStage))) {
               fail(requestStage, 'http_error', false, { httpStatus: response.status });
             }
             const body = await response.text();
@@ -194,11 +194,13 @@ export async function runProductionSmoke(options = {}) {
       const tags = htmlTags(home.body);
       if (tags.some(tag => tag.name === 'base')) fail(stage, 'unexpected_base_tag');
       const scripts = tags.filter(tag => tag.name === 'script' && tag.attrs.type?.toLowerCase() === 'module' && tag.attrs.src);
+      const recovery = tags.filter(tag => tag.name === 'script' && Object.hasOwn(tag.attrs, 'data-td-boot'));
       const styles = tags.filter(tag => tag.name === 'link' && tag.attrs.rel?.toLowerCase().split(/\s+/).includes('stylesheet'));
       const preloads = tags.filter(tag => tag.name === 'link' && tag.attrs.rel?.toLowerCase().split(/\s+/).includes('modulepreload'));
       if (!scripts.length || !styles.length) fail(stage, 'missing_entry_assets', true);
       const resources = [
         ...scripts.map(tag => ({ path: tag.attrs.src, kind: 'entry-script' })),
+        ...recovery.map(tag => ({ path: tag.attrs.src, kind: 'boot-recovery' })),
         ...styles.map(tag => ({ path: tag.attrs.href, kind: 'stylesheet' })),
         ...preloads.map(tag => ({ path: tag.attrs.href, kind: 'module-preload' })),
       ];
@@ -238,8 +240,11 @@ export async function runProductionSmoke(options = {}) {
         if (round === limits.maxRounds) throw error;
         emit('retry', error.report);
         const budget = Math.max(0, remaining());
-        const totalLimited = budget <= limits.retryDelayMs;
-        const delay = Math.min(limits.retryDelayMs, budget);
+        // An edge can serve the new HTML before its hashed assets propagate.
+        // Space out the same five checks without extending the total deadline.
+        const retryDelay = limits.retryDelayMs * 2 ** (round - 1);
+        const totalLimited = budget <= retryDelay;
+        const delay = Math.min(retryDelay, budget);
         await new Promise(resolve => setTimeout(resolve, Math.ceil(delay)));
         // A deadline-limited timer is terminal even if the monotonic clock is slightly behind its wakeup.
         if (totalLimited || remaining() <= 0) fail(stage, 'total_deadline');

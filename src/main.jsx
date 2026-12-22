@@ -5,6 +5,7 @@ import '@/index.css'
 import { installChunkRecovery } from '@/lib/chunkRecovery'
 import { captureAuthReturnLocation } from '@/lib/authReturn'
 
+document.getElementById('td-boot')?.remove()
 installChunkRecovery()
 captureAuthReturnLocation()
 

@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
 import {
   attemptChunkRecovery,
   buildLatestVersionUrl,
@@ -41,6 +43,37 @@ function createRuntime(storage = createStorage(), href = 'https://example.com/ga
   };
   return runtime;
 }
+
+test('a failed initial module retries once, preserving the route even when storage is blocked', () => {
+  const source = readFileSync(new URL('../public/boot-recovery.js', import.meta.url), 'utf8');
+  function bootPage(href, { online = true, mounted = false } = {}) {
+    const runtime = createRuntime(null, href);
+    const status = {};
+    const boot = { isConnected: true, querySelector: () => status };
+    const document = { getElementById: id => !mounted && id === 'td-boot' ? boot : null };
+    runInNewContext(source, { window: runtime, document, navigator: { onLine: online }, URL });
+    runtime.listeners.get('load')();
+    return { runtime, status, boot };
+  }
+  const first = bootPage();
+  first.runtime.timers[0]();
+  const retry = new URL(first.runtime.location.replaced);
+  assert.equal(retry.pathname, '/game/');
+  assert.equal(retry.searchParams.get('lang'), 'zh');
+  assert.equal(retry.hash, '#case');
+  assert.ok(retry.searchParams.has('__td_reload'));
+  const second = bootPage(retry.href);
+  assert.equal(second.runtime.timers.length, 0);
+  assert.match(second.status.textContent, /reload/i);
+  assert.equal(bootPage(undefined, { mounted: true }).runtime.timers.length, 0);
+  const offline = bootPage(undefined, { online: false });
+  offline.runtime.timers[0]();
+  assert.equal(offline.runtime.location.replaced, '');
+  const late = bootPage();
+  late.boot.isConnected = false;
+  late.runtime.timers[0]();
+  assert.equal(late.runtime.location.replaced, '');
+});
 
 test('recognizes deployment chunk failures without swallowing unrelated errors', () => {
   assert.equal(isChunkLoadError(new TypeError('Failed to fetch dynamically imported module: /assets/Home-old.js')), true);

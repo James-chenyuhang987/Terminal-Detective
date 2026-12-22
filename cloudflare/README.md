@@ -145,7 +145,7 @@ SMOKE_TARGET=pages SMOKE_SITE_URL=https://tdcase.pages.dev/ node scripts/smoke-p
 SMOKE_TARGET=pages SMOKE_SITE_URL="$PAGE_URL" node scripts/smoke-production.mjs
 ```
 
-The test allows five rounds, ten seconds per request, two seconds between retryable rounds and 120 seconds overall. Temporary network errors, HTTP 429 or 5xx responses and stale or missing assets can trigger a retry. Invalid JSON, configuration mismatches, redirects, incorrect content types and HTTP 403 fail immediately. The test never signs in or writes to D1.
+The test allows five rounds, ten seconds per request and 120 seconds overall. It waits 2, 4, 8 and 16 seconds between attempts so a new homepage and its assets have time to reach the same edge. Temporary network errors, HTTP 429 or 5xx responses, stale or missing assets and HTML returned in place of a script can trigger a retry. Invalid JSON, configuration mismatches, redirects, other incorrect content types and HTTP 403 fail immediately. The test never signs in or writes to D1.
 
 ### Troubleshooting
 

@@ -94,6 +94,18 @@ test('a stale SHA can become ready, but a persistent wrong SHA fails all five bo
   }
 });
 
+test('Pages waits for both boot scripts when a new homepage arrives before its assets', async () => {
+  const f = fixture({ target: 'pages', retryDelayMs: 1, override: ({ url, count, base }) => {
+    if (url === pagesUrl) return text(homepage(base).replace('</head>',
+      `<script async data-td-boot src="${base}boot-recovery.js"></script></head>`));
+    if (url.endsWith('/assets/index.js') && count < 3) return text(homepage(base));
+    if (url.endsWith('/boot-recovery.js')) return count < 3 ? text(homepage(base)) : text('void 0', 'text/javascript');
+  } });
+  assert.equal((await f.run()).rounds, 5);
+  assert.deepEqual(f.events.filter(event => event.status === 'retry').map(event => event.stage),
+    ['entry-script', 'entry-script', 'boot-recovery', 'boot-recovery']);
+});
+
 test('missing deployment marker and absent entry links receive only bounded retries', async () => {
   for (const [body, code] of [
     ['<html></html>', 'missing_marker'],
