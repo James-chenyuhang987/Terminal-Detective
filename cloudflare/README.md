@@ -1,186 +1,155 @@
-# Terminal Detective on Cloudflare + Firebase
+# Terminal Detective on Cloudflare
 
-Production Worker: `https://terminal-detective-codex.terminal-detective.workers.dev`
+[Game overview](../README.md) · [Production site](https://terminal-detective-codex.terminal-detective.workers.dev/) · [Worker health](https://terminal-detective-codex.terminal-detective.workers.dev/api/cloudflare/status) · [Authentication configuration](https://terminal-detective-codex.terminal-detective.workers.dev/api/auth/config)
 
-Health check: `https://terminal-detective-codex.terminal-detective.workers.dev/api/cloudflare/status`
+The [Worker](worker/index.js) serves the Vite build and handles `/api/*`. Firebase Authentication identifies the player. Cloudflare D1 stores profiles, investigation state and operation receipts under the Firebase UID. The GitHub Pages mirror serves the same client and sends its API requests to the Worker.
 
-## Architecture
+For a quick look at the game, follow the [office preview instructions](../README.md#run-locally). The steps below are for working with accounts, live investigations or deployments.
 
-- Cloudflare Workers Assets serves the Vite application and SPA routes.
-- Firebase Authentication accepts Google and GitHub only. Turn off email/password, email links, anonymous sign-in and all other providers.
-- The browser sends a short-lived Firebase ID token in the `Authorization: Bearer` header.
-- The Worker uses `jose` to verify the RS256 signature, Google certificate `kid`, issuer, audience, `exp`, `iat`, `auth_time`, UID and the current sign-in provider. Linked identities alone never authorize access.
-- Cloudflare D1 stores profiles and game progress under the Firebase UID.
-- D1 is authoritative for resources, progression and paid investigation runs. Browsers submit allowlisted intents, never economic patches or run snapshots. Profile and run operation ledgers bind each intent to an owner, revision, hash and persisted result for idempotent retries.
-- Protected detective rules execute inside the Worker and never enter the browser bundle.
-- The previous `td_session` cookie and Worker-hosted GitHub OAuth callback are no longer used.
+## Local setup
 
-Runtime baseline: Node.js 22+ for tooling, React 18.3.1, Firebase Web SDK 12.18.0, `jose` 6.2.10, Vite 8.2.2, TypeScript 5.9.3, Wrangler 4.128.0, and Workers compatibility date `2026-08-31` with `nodejs_compat`.
+Run commands from the repository root with Node.js 22.12 or later. Install dependencies with `npm ci`. The [lockfile](../package-lock.json) pins the tools and [wrangler.jsonc](../wrangler.jsonc) defines the Worker runtime, static assets and D1 binding.
 
-## API surface
+### 1. Configure the client and Worker
 
-| Endpoint | Authentication | Purpose |
-| --- | --- | --- |
-| `GET /api/auth/config` | Public | Check the Firebase project, D1 binding and required schema. |
-| `GET /api/cloudflare/status` | Public | Aggregate readiness; returns `503` until all checks pass. |
-| `GET /api/auth/session` | Firebase ID token | Return the normalized `firebase-cloudflare` account. |
-| `GET /api/apps/:appId/entities/User/me` | Firebase ID token | Read the current token owner's account and profile. |
-| `POST /api/apps/:appId/functions/playerProfile` | Firebase ID token | Claim a device session, read status or execute an authoritative profile intent for the verified token UID. |
-| `POST /api/apps/:appId/functions/playerRun` | Firebase ID token | Read or advance an owned, paid, persisted investigation using intent commands. |
-| `POST /api/apps/:appId/functions/detectiveRules` | Firebase ID token | Informational deterministic rules only; these results cannot authorize rewards. |
-
-The browser cannot select a profile owner through a request header or payload; the Worker derives it only from the verified Firebase token. Unknown `/api/*` paths return JSON 404 and never fall through to the SPA.
-
-## Client recovery after deployment
-
-A failed lazy module/CSS load triggers at most one automatic cache-busting reload per 90-second recovery window, shared across failed assets. The guard survives address-bar cleanup and restricted browser storage using the reload URL timestamp plus in-memory state. Merely loading the entry page does not clear the guard: a later investigation or lobby import may still fail. If recovery is blocked, the original error remains available to the UI, and the error screen's manual **Load latest version** action stays available. This recovery neither clears profile/run receipts nor changes production data.
-
-## Required configuration
-
-Create `.env.local` for local builds, or provide these values to the production Vite build:
+Copy [.env.example](../.env.example) to `.env.local` if you do not already have a local configuration. Fill in the public values from your Firebase Web App.
 
 ```dotenv
-VITE_FIREBASE_API_KEY=...
+VITE_APP_ID=terminal-detective
+VITE_API_SERVER_URL=same-origin
+VITE_FIREBASE_API_KEY=<web-api-key>
 VITE_FIREBASE_AUTH_DOMAIN=<project-id>.firebaseapp.com
 VITE_FIREBASE_PROJECT_ID=<project-id>
-VITE_FIREBASE_APP_ID=...
+VITE_FIREBASE_APP_ID=<firebase-web-app-id>
 ```
 
-Set the matching public project ID in `wrangler.jsonc` or the Cloudflare dashboard:
+Match these settings in [wrangler.jsonc](../wrangler.jsonc).
 
-```json
-{
-  "vars": {
-    "FIREBASE_PROJECT_ID": "<project-id>"
-  }
-}
-```
-
-The checked-in `wrangler.jsonc` contains the public production Firebase project ID, not a credential. The four public Firebase Web App values still come from the build environment and are not committed. `npm run release:check` reads the same production environment as Vite: `.env`, `.env.local`, `.env.production`, then `.env.production.local` (later files override earlier ones); existing shell/CI variables take highest priority, including empty values. It uses the browser's Firebase config validator to reject missing/placeholder values, surrounding whitespace, malformed auth hostnames and non-Web App IDs, and also rejects frontend/Worker project or application ID mismatches, a missing/duplicate `DB` D1 binding or its invalid database ID, and unsafe CORS origins before a production build can proceed. `VITE_APP_ID` must exactly match the Worker's `APP_ID`; an unset or empty browser value defaults to `terminal-detective`. A valid custom auth hostname is supported, but its Firebase authorization and hosting must be verified separately. Error messages report field names rather than supplied values.
-
-If the frontend is also hosted on another origin, such as GitHub Pages, list its exact origin in `CORS_ALLOWED_ORIGINS`:
-
-```json
-{
-  "vars": {
-    "CORS_ALLOWED_ORIGINS": "https://james-chenyuhang987.github.io"
-  }
-}
-```
-
-Same-origin requests need no CORS entry. HTTP `localhost` and `127.0.0.1` origins are accepted for local development. Cross-origin API requests receive no cookie credentials and must continue to send the Firebase ID token.
-
-The Worker does not require a Firebase service-account private key. Google signing certificates are downloaded from the official metadata endpoint and cached according to its `Cache-Control` header.
-
-Certificate refreshes are shared across concurrent requests. The 3.5-second deadline covers both the metadata request and response-body parsing; network failures and temporary `429/5xx` responses receive one retry. Unknown key IDs are throttled for one minute and certificate-download failures use a short retry backoff, preventing a malformed-token burst or Google outage from amplifying outbound requests.
-
-## Google and GitHub providers
-
-Enable **Google** and **GitHub** in Firebase Authentication → Sign-in method. Set the Google public app name and support email. Authorize the Worker hostname, GitHub Pages hostname and `localhost`. The local launcher binds to the loopback address and opens the game with the authorized `localhost` hostname.
-
-Only signed ID tokens whose `firebase.sign_in_provider` is `google.com` or `github.com` can bootstrap a session or touch protected routes. A legacy password token remains ineligible even when its account has a linked OAuth identity. Disabling password login keeps account records and saves. Check access for password-only players before rollout and use a verified recovery procedure if needed.
-
-The UID owns the profile. When no verified email is available, the existing unique, non-null email column stores a private `uid:` key with the hex-encoded UID to preserve case under SQLite NOCASE. API responses return a null email and false verification flag in that case. Verified address collisions between UIDs return a conflict without merging saves.
-
-`npm run auth:check` calls Firebase's public project and authorization URI endpoints without any user identifier. It verifies the Web App project number, authorized hosts and both authorization callbacks before deployment. This does not exercise user consent or a token exchange. Check both with a browser. The Worker configuration endpoint advertises the allowed providers separately from D1 readiness.
-
-### GitHub provider
-
-Create a GitHub OAuth App dedicated to Terminal Detective:
-
-```text
-Homepage URL: https://terminal-detective-codex.terminal-detective.workers.dev/
-Authorization callback URL: https://<FIREBASE_PROJECT_ID>.firebaseapp.com/__/auth/handler
-```
-
-Enter the GitHub Client ID and Client Secret only in Firebase Authentication → Sign-in method → GitHub. Do not add the secret to this repository, a `VITE_` variable, or Wrangler.
-
-Enable one-account-per-email and email-enumeration protection. Add every frontend hostname that can start Firebase Authentication—including the production Worker, GitHub Pages when enabled and `localhost`—to Firebase Authentication → Settings → Authorized domains.
-
-The production workflow reads the four `VITE_FIREBASE_*` values from GitHub Actions repository variables. Configure `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID` and `VITE_FIREBASE_APP_ID` before enabling deployment. These are public Web App identifiers; the GitHub Client Secret remains only in Firebase.
-
-Worker deployment also requires a repository Actions secret named `CLOUDFLARE_API_TOKEN` with permission to edit this Worker. Configure `CLOUDFLARE_ACCOUNT_ID` as either a repository secret or variable. The workflow checks both values before installing dependencies so a missing production credential fails immediately with an actionable error.
-
-## Historical database initialization — not a release step
-
-`cloudflare/migrations/0002_reset_for_firebase.sql` intentionally removed the old users, OAuth accounts, sessions and profiles for the original Firebase UID rollout. That destructive initialization is historical, not part of ongoing releases. **Never rerun `0002` against a live database with player data.** Do not reset migration history or apply its SQL manually to make a readiness check pass.
-
-`0003_profile_operations.sql` adds the historical profile ledger. **The authority base requires `0004_authoritative_state.sql`; the save-library release additionally requires `0005_run_library.sql` before readiness can pass.** The authority base adds initialization versioning, persisted operation results, owned paid runs and their command ledger. `0005` preserves all rows and receipts, backfills the formerly unique current-run pointer, and replaces the one-unsettled-run unique index with a nonunique library index. It does not delete or reset player data. Applying it to a live environment requires separate approval and a backup/recovery plan. Do not rerun historical migrations or reset migration history. Building, testing, deploying and smoke-checking code never apply D1 migrations automatically.
-
-`/api/auth/config` verifies the Firebase project ID, D1 binding, required authority columns/tables, migration `0005_run_library.sql`, table primary keys, one complete non-partial unique `users.email` index, and owner cascade foreign keys. `/api/cloudflare/status` returns HTTP `503` until those checks pass; the frontend also confirms that its Firebase project ID matches the Worker before starting authentication.
-
-## Profile durability model
-
-1. All economic and reward-affecting operations require online server confirmation. `action: 'patch'`, imports, resets and client-supplied settlement summaries are rejected.
-2. Profile commands include `session_id`, `operation_id`, a nonnegative safe-integer `expected_revision`, and an allowlisted `command` object. The authenticated UID is never caller-selectable.
-3. D1 applies an intent only when both the profile/run revision and active device session match. A takeover makes old-device commands and replays fail closed.
-4. Each ledger binds the operation ID to the canonical command SHA-256, base/result revisions and result JSON. Lost-response retries return the identical stored `result` alongside current authoritative state; different content cannot reuse the ID.
-5. Business rejections return HTTP 200 with `result.error`, are recorded once and advance the revision. Invalid command fields and forged snapshots return HTTP 400 without an economic write.
-6. Requests are limited to 32 KiB; stored profiles, runs and results to 512 KiB. No client clock, resource total, XP, rank or completion assertion is trusted.
-7. `start_case` atomically charges canonical energy/items and creates one owned run. Explicit `new_save: true` preserves the previous investigation and creates a separately paid save; older callers still receive `active_run_exists` while a current run is selected. Accounts can keep 20 unsettled saves. `resume_run` selects an owned unsettled save without charging or changing its gameplay rules. Run commands write only the selected save; old committed receipts remain replayable. `settle_case` derives rewards exclusively from that persisted terminal run and clears the pointer only when settling the selected save.
-8. Empty profiles receive initial resources once. Existing D1 snapshots are preserved as the migration baseline; no browser migration patch is required or accepted. Previously forged data cannot be distinguished retroactively from legitimate snapshots.
-
-See [the backend authority protocol](../docs/backend-authority.md) for intent envelopes, replay semantics and rollout constraints.
-
-This protects against refreshes and temporary outages, not deletion of browser site data or an indefinitely unavailable D1 database. A device takeover makes the previous device read-only and preserves its local pending records for an explicit recovery decision.
-
-## Ongoing production publication (no migration)
-
-1. Keep Firebase providers, authorized domains, repository Web App variables and the matching Worker Firebase project configured as above. Confirm the target Worker/account and existing D1 binding; do not initialize or reset the live database.
-2. Review and merge the release PR into `main`. The production workflow uses the exact 40-character `github.sha` for both builds, and new runs do not cancel a deployment already in progress.
-3. The Worker job runs the unchanged full `npm run cloudflare:deploy` gate: tests, typecheck, lint, security checks, release/build validation and Wrangler dry run before the deployment. There is no automatic migration.
-4. Require the Worker post-deploy smoke gate to pass. Only then can the dependent Pages job verify, build and publish its mirror.
-5. After `actions/deploy-pages`, require the same strict smoke gate against its actual `page_url`, including the Pages subpath, critical assets and the configured Worker API origin. A failed postcheck fails the job; it does not undo a deployment already published.
-
-For an explicitly approved manual code deployment, `npm run cloudflare:deploy` retains the same full gate; run both applicable site postchecks below afterwards. Database administration is a separate operation. Unlike an ordinary code-only release, this authority release requires the separately approved `0004` authority base and `0005` save-library prerequisite; deploying without it intentionally leaves readiness unavailable. Publish the coordinating authority-capable client and Worker together: old patch-based clients intentionally cannot spend or settle through this API.
-
-## Read-only release smoke gate
-
-`node scripts/smoke-production.mjs` uses only Node's built-in capabilities. The workflow supplies:
-
-| Environment variable | Meaning |
+| Worker setting | Required value |
 | --- | --- |
-| `SMOKE_TARGET` | `worker` or `pages`. |
-| `SMOKE_SITE_URL` | Worker homepage, or the exact Pages deployment `page_url` including its repository subpath. |
-| `SMOKE_API_URL` | Expected Worker HTTPS origin, without an API path; both sites check readiness here. |
-| `VITE_BUILD_SHA` | Exact 40-character release commit; missing, wrong and `-dirty` markers cannot pass. |
-| `VITE_FIREBASE_PROJECT_ID` | Expected public Firebase project shared by frontend and Worker. |
-| `VITE_APP_ID` | Expected application ID embedded in the frontend. |
+| `vars.APP_ID` | The game's `VITE_APP_ID`, which defaults to `terminal-detective`. |
+| `vars.FIREBASE_PROJECT_ID` | The same project as `VITE_FIREBASE_PROJECT_ID`. |
+| `vars.CORS_ALLOWED_ORIGINS` | Comma-separated origins, including the Pages origin if used. Use an exact origin such as `https://james-chenyuhang987.github.io` without a path or trailing slash. |
+| `d1_databases` | One binding named `DB` with a valid database ID and the [migrations directory](migrations/). |
 
-Each bounded round separately checks `GET /api/cloudflare/status` (`ok`, service, mode, Firebase, database and schema), `GET /api/auth/config` (ready, Firebase project, Google/GitHub-only policy and database/schema checks), the homepage build meta marker, and every linked module entry, stylesheet and module preload. Valid meta attribute ordering, spacing, quotes and self-closing forms are accepted without weakening the exact SHA comparison. Entry assets must be nonempty, use the proper JavaScript/CSS MIME type and not return an HTML SPA fallback. Pages assets must resolve inside the deployed subpath. The downloaded entry JS must contain the actual Vite runtime APP_ID, Firebase project and API URL settings: `same-origin` on Worker, the exact expected Worker origin on Pages. An unrelated URL or extra meta marker is not configuration proof.
+The checked-in configuration points to the project's production resources. For an independent deployment, choose your own Worker name, Firebase project, D1 database and origins. If you change the database name, also update the D1 commands in [package.json](../package.json). Review the hostnames in the [OAuth check](../scripts/check-oauth.mjs) and the [production workflow](../.github/workflows/deploy-pages.yml).
 
-The fixed production ceilings are **5 rounds**, **10 seconds per request including its response body**, **120 seconds overall**, and **2 seconds between retryable rounds**. Only network failures, timeouts, HTTP `429`/`5xx`, stale/missing deployment content and temporarily absent assets retry. Invalid JSON, known configuration/project mismatches, unexpected redirects, incorrect asset MIME and HTTP `403` fail immediately; the gate never bypasses a challenge. Exhaustion always exits nonzero. Diagnostics identify public stages, bounded round/status/error codes and sanitized expected/actual SHAs, never response bodies, tokens or player records.
+The Worker accepts same-origin requests and HTTP requests from `localhost` and `127.0.0.1` during development. The [release validator](../scripts/release-config.mjs) still requires a nonempty list of allowed origins. Cross-origin clients send the Firebase ID token with each protected request.
 
-With the three expected `VITE_*` values exported from the reviewed release configuration, repeat the read-only postchecks when needed:
+### 2. Enable Google and GitHub
 
-```bash
-SMOKE_TARGET=worker \
-SMOKE_SITE_URL=https://terminal-detective-codex.terminal-detective.workers.dev \
-SMOKE_API_URL=https://terminal-detective-codex.terminal-detective.workers.dev \
-node scripts/smoke-production.mjs
+1. In Firebase Authentication, enable **Google** and **GitHub** only. Configure the Google app name and support email. Disable email/password, email links, anonymous sign-in and any other providers.
+2. Authorize `localhost`, the Worker hostname and each frontend hostname in Firebase. Enter hostnames without paths or ports. Use `localhost` in the browser for local sign-in.
+3. Create a GitHub OAuth App for the game. Set its homepage to the game URL and its callback to `https://<project-id>.firebaseapp.com/__/auth/handler`. For a custom auth domain, configure and verify that host and its callback separately.
+4. Enter the GitHub client ID and secret in the Firebase GitHub provider settings. **Keep the client secret out of the repository, Wrangler and all `VITE_` variables.** The Worker uses Google's public certificates and needs no Firebase service-account key.
+5. Enable one account per email and email enumeration protection. For an existing project, review recovery options for password-only players before disabling their sign-in method.
 
-# Use the actual page_url returned by the reviewed Pages deployment.
-SMOKE_TARGET=pages \
-SMOKE_SITE_URL="$PAGE_URL" \
-SMOKE_API_URL=https://terminal-detective-codex.terminal-detective.workers.dev \
-node scripts/smoke-production.mjs
-```
-
-These checks issue public GET requests only: no registration, login, profile writes, session takeovers or D1 mutations. They validate published readiness and release assets, not an authenticated browser journey. A later healthy response does not establish why an earlier opaque gate failed; deployment propagation is only one possible cause, not a confirmed diagnosis.
-
-## Local verification
+### 3. Start a local database and server
 
 ```bash
-npm test
-npm run typecheck
-npm run lint
-npm run security:check
 npm run release:check
 npm run cloudflare:d1:local
-npm run cloudflare:check
 npm run cloudflare:dev
 ```
 
-Remote migrations and deployment change production state. Run them only after reviewing the selected Cloudflare account and D1 database.
+The D1 command uses `--local`. Wrangler serves the built client and the API together. Open the local URL it prints, using `localhost` as the hostname. Check `/api/cloudflare/status` for `ok: true` and `/api/auth/config` for `ready: true`.
 
-The GitHub Actions production workflow follows the no-migration publication order above. Local migration commands target local development only; never substitute `--remote` as part of routine verification or to repair a smoke failure.
+For frontend hot reload, set `VITE_API_SERVER_URL` to the running Worker's origin in `.env.local`, restart `npm run dev:5177` and visit [localhost:5177](http://localhost:5177/). Sign-ins and game actions use whichever backend you select.
+
+## API surface
+
+Protected routes require `Authorization: Bearer <Firebase ID token>`. Replace `:appId` with the Worker's `APP_ID`.
+
+| Route | Access | Purpose |
+| --- | --- | --- |
+| `GET /api/auth/config` | Public | Report the project, provider policy, D1 connection and schema readiness. |
+| `GET /api/cloudflare/status` | Public | Check overall readiness. Returns HTTP 503 until the checks pass. |
+| `GET /api/auth/session` | Token | Return the verified account and `firebase-cloudflare` backend identifier. |
+| `POST /api/auth/logout` | Public | Acknowledge logout. The client signs out of Firebase. |
+| `GET /api/apps/:appId/entities/User/me` | Token | Read the player's account and profile. |
+| `POST /api/apps/:appId/functions/playerProfile` | Token | Claim a device session, read status or submit a profile command. |
+| `POST /api/apps/:appId/functions/playerRun` | Token | Read an owned investigation or submit an action for the selected save. |
+| `POST /api/apps/:appId/functions/detectiveRules` | Token | Retired. Authenticated requests receive HTTP 410 with `STATELESS_RULES_RETIRED`. Use `playerRun` for both investigation versions. |
+
+Unknown `/api/*` paths return a JSON 404. Frontend routes fall back to the single-page app.
+
+### Identity and sessions
+
+[Token verification](worker/auth.js) checks the RS256 signature, key ID, issuer, audience, expiry, issue time, authentication time and UID. The current `firebase.sign_in_provider` must be `google.com` or `github.com`. Linking a provider does not authorize an old password session.
+
+The Worker derives ownership from the UID. When a player has no verified email, D1 stores an internal `uid:` key with a hex-encoded UID in its unique email column. The API returns a null email and a false verification flag. A verified address collision between UIDs raises a conflict and leaves the saves separate.
+
+The Worker caches Google certificates and shares refresh requests. Each attempt has a 3.5-second deadline including body parsing. Network errors and temporary HTTP 429, 500, 502, 503 or 504 responses get one retry. Unknown key IDs have a one-minute refresh limit. A failed refresh starts a five-second backoff.
+
+### Investigation state and recovery
+
+- For a write, the browser sends `action: "command"`, `command`, `session_id`, `operation_id` and `expected_revision`. Investigation commands also include `run_id`. D1 checks the active device session and revision before applying changes. The server calculates costs, findings, progress and rewards.
+- Each operation ledger stores a hash of the command, its revisions and the original result. Retrying the same operation after a lost response returns that result alongside the current state. Reusing its ID for different input fails.
+- A recorded business rejection returns HTTP 200 with `result.error` and advances the revision. Invalid command fields or forged snapshots return HTTP 400 without an economic write. Requests are limited to 32 KiB and stored profiles, runs and results to 512 KiB each.
+- `start_case` charges the entry cost and creates a run atomically. Use `new_save: true` to keep the current investigation and start a separate one. Without it, a selected run yields `active_run_exists`. The account limit is 20 unsettled saves.
+- `resume_run` selects an existing save without charging again. `settle_case` calculates rewards from a finished run and clears the selection only if that run was selected. Starting resources are granted once.
+- The client requests investigation version 2 when the server advertises support. Omitting the version creates a version 1 run. Existing saves retain their rules. Both use `authority_version: 1` and the same [command and recovery protocol](../docs/backend-authority.md).
+
+The browser keeps a pending receipt until confirmation. A device takeover makes the previous device read-only. Preserve pending receipts during recovery. Clearing browser data can erase unconfirmed operations. Confirmed saves remain in D1.
+
+## Database migrations
+
+> [!WARNING]
+> [Migration 0002](migrations/0002_reset_for_firebase.sql) deleted legacy accounts, sessions and profiles during the original Firebase rollout. **Never rerun it against a database with player data.** Keep migration history intact.
+
+For a new environment, confirm that the database is empty before applying the full chain. For an existing environment, check the account, database ID and applied migrations, prepare a backup and recovery plan, and review each pending migration separately. The remote command `npm run cloudflare:d1:remote` changes the configured live database. Normal builds, code deployments and smoke tests never run it.
+
+| Migration | Effect |
+| --- | --- |
+| [0003](migrations/0003_profile_operations.sql) | Creates the profile operation ledger. |
+| [0004](migrations/0004_authoritative_state.sql) | Adds versioned profiles, stored operation results, owned runs and their command ledger. |
+| [0005](migrations/0005_run_library.sql) | Preserves runs and receipts, fills missing current-run pointers and replaces the single-run constraint with a library index. |
+
+Readiness requires the `0005_run_library.sql` migration record, the expected tables, columns and primary keys, a complete unique index on `users.email` and cascading owner foreign keys. The Worker caches readiness for 15 seconds.
+
+## Build and deploy
+
+The [production workflow](../.github/workflows/deploy-pages.yml) runs on pushes to `main` and manual dispatch. Both jobs use the same 40-character commit SHA. New pushes queue behind an active deployment.
+
+| GitHub Actions setting | Location |
+| --- | --- |
+| `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID` | Repository variables containing the public Web App settings. |
+| `VITE_BASE_PATH` | Optional repository variable for the Pages subpath. Vite derives the repository path when unset in Actions. |
+| `CLOUDFLARE_API_TOKEN` | Repository secret with permission to deploy this Worker. |
+| `CLOUDFLARE_ACCOUNT_ID` | Repository secret or variable for the target account. |
+
+1. **Validate.** The Worker job checks credentials and installs dependencies. `npm run cloudflare:deploy` runs tests, type checking, lint, the security scan, release validation, the production build, the [public bundle audit](../scripts/check-investigation-public-build.mjs), a Wrangler dry run and `npm run auth:check` before publishing.
+2. **Publish the Worker.** Wrangler ships the API and static assets together with `VITE_API_SERVER_URL=same-origin`. The workflow checks the published site and API before starting the Pages job.
+3. **Publish Pages.** The second job builds the client with the Worker origin as its API URL. It checks the bundle, deploys the mirror and tests the exact Pages URL including the repository subpath. A failed check marks the job as failed. It does not roll back a published site.
+
+For a local dry run, use `npm run cloudflare:check`. For a manual Worker release, `npm run cloudflare:deploy` runs the same preflight checks and publishes the Worker. Run the post-deployment checks separately. The Pages mirror has its own deployment job.
+
+### Configuration checks
+
+`npm run release:check` reads `.env`, `.env.local`, `.env.production` and `.env.production.local` in order. Later files take precedence. Shell and CI values override all files, including with empty strings. It rejects missing or placeholder values, malformed auth domains, invalid Web App IDs, project or application ID mismatches, invalid D1 bindings and unsafe origins.
+
+`npm run auth:check` verifies the Firebase project number, authorized hosts and both OAuth authorization URLs and callbacks. It does not complete consent or exchange a token. To test real sign-in, use a test account with each provider, load a save, refresh, sign out and sign in again.
+
+### Read-only release checks
+
+[The smoke test](../scripts/smoke-production.mjs) uses public GET requests only. It checks both readiness endpoints, the exact `td-build` marker, the entry scripts, stylesheets, module preloads and their content types. It verifies that the entry bundle contains the expected application ID, Firebase project and API origin. Pages assets must stay under the deployed subpath.
+
+Export `VITE_BUILD_SHA` for the published commit, `VITE_FIREBASE_PROJECT_ID` and `VITE_APP_ID` from the release configuration. Set `PAGE_URL` to the URL returned by the Pages deployment.
+
+```bash
+export SMOKE_API_URL=https://terminal-detective-codex.terminal-detective.workers.dev
+
+SMOKE_TARGET=worker SMOKE_SITE_URL="$SMOKE_API_URL/" node scripts/smoke-production.mjs
+SMOKE_TARGET=pages SMOKE_SITE_URL="$PAGE_URL" node scripts/smoke-production.mjs
+```
+
+The test allows five rounds, ten seconds per request, two seconds between retryable rounds and 120 seconds overall. Temporary network errors, HTTP 429 or 5xx responses and stale or missing assets can trigger a retry. Invalid JSON, configuration mismatches, redirects, incorrect content types and HTTP 403 fail immediately. The test never signs in or writes to D1.
+
+### Troubleshooting
+
+| Symptom | What to check |
+| --- | --- |
+| Sign-in fails before the provider opens | Check the frontend and Worker project IDs, authorized hostname and `/api/auth/config`. Allow pop-ups and retry. |
+| The Worker returns 503 | Inspect the database and schema checks, binding and migration record. Avoid resetting the database. |
+| An investigation becomes read-only | Check whether another device claimed the session. Preserve any pending receipt while resolving the conflict. |
+| A page fails to load after release | The [client](../src/lib/chunkRecovery.js) attempts one cache-busting reload per 90-second window across failed lazy imports. Use **Load latest version** to retry manually. Reloading leaves receipts intact. |
