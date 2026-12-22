@@ -20,7 +20,7 @@ function canRestoreFocus(element) {
     && window.getComputedStyle(element).visibility !== 'hidden';
 }
 
-export default function HomeDrawer({ title, subtitle, icon = undefined, children, onClose, busy = false, width = 620, className = '', returnFocusRef = undefined }) {
+export default function HomeDrawer({ title, subtitle, folio = undefined, showResources = false, wallet = undefined, icon = undefined, children, onClose, busy = false, width = 620, className = '', returnFocusRef = undefined }) {
   const { lang } = useLang();
   const { motionEnabled, reducedMotion, foreground } = usePresentationMotion();
   const closeRef = useRef(null);
@@ -99,19 +99,35 @@ export default function HomeDrawer({ title, subtitle, icon = undefined, children
   const drawer = (
     <div ref={layerRef} className={`td-home-drawer-layer ${closing ? 'is-closing' : ''}`} data-td-motion={motionEnabled ? 'active' : 'paused'}>
       <div className="td-drawer-backdrop" onClick={requestClose} />
-      <aside className={`td-home-drawer ${className}`.trim()} ref={drawerRef} role="dialog" aria-modal="true" aria-label={title} aria-busy={busy} tabIndex={-1}
-        data-motion-reduced={reducedMotion} data-motion-paused={!foreground} style={{ width: `min(${width}px, 100vw)` }}>
-        <header className="td-home-drawer-header">
-          <div>
-            <div className="td-home-drawer-title">{icon && <Icon name={icon} size={20} />} <IconText text={title} /></div>
-            {subtitle && <div className="td-home-drawer-subtitle">{subtitle}</div>}
+      <aside className={`td-home-drawer ${folio ? 'td-folio' : className}`.trim()} ref={drawerRef} role="dialog" aria-modal="true" aria-label={title} aria-busy={busy} tabIndex={-1}
+        data-motion-reduced={reducedMotion} data-motion-paused={!foreground} style={{ width: folio ? '100%' : `min(${width}px, 100vw)` }}>
+        {folio ? <div className="td-home-drawer-content" key={folio}>
+          <div className="df-wrap">
+            <div className="df-top">
+              <button type="button" className="df-back td-home-drawer-close" ref={closeRef} onClick={requestClose} disabled={busy}>
+                ← {lang === 'zh' ? '返回侦探之家' : 'Back to home'}
+              </button>
+              {wallet && <div className="df-tag">
+                {showResources && <><Icon name="bolt" /> {wallet.energy} <Icon name="coin" /> {(wallet.gold || 0).toLocaleString()}</>}
+                <Icon name="gem" /> {(wallet.diamonds || 0).toLocaleString()}
+              </div>}
+            </div>
+            <header className="df-title"><span>{folio}</span><h1>{title}</h1>{subtitle}</header>
+            <div {...(busy ? { inert: '' } : {})}>{children}</div>
           </div>
-          <button type="button" className="td-ui-button td-icon-button td-home-drawer-close" ref={closeRef}
-            onClick={requestClose} disabled={busy}
-            aria-label={lang === 'zh' ? '关闭面板' : 'Close panel'}
-            title={lang === 'zh' ? '关闭' : 'Close'}>{busy ? <Icon name="refresh" size={18} /> : <Icon name="close" size={18} />}</button>
-        </header>
-        <div className="td-home-drawer-content" style={{ pointerEvents: busy ? 'none' : 'auto', opacity: busy ? .72 : 1 }}>{children}</div>
+        </div> : <>
+          <header className="td-home-drawer-header">
+            <div>
+              <div className="td-home-drawer-title">{icon && <Icon name={icon} size={20} />} <IconText text={title} /></div>
+              {subtitle && <div className="td-home-drawer-subtitle">{subtitle}</div>}
+            </div>
+            <button type="button" className="td-ui-button td-icon-button td-home-drawer-close" ref={closeRef}
+              onClick={requestClose} disabled={busy}
+              aria-label={lang === 'zh' ? '关闭面板' : 'Close panel'}
+              title={lang === 'zh' ? '关闭' : 'Close'}>{busy ? <Icon name="refresh" size={18} /> : <Icon name="close" size={18} />}</button>
+          </header>
+          <div className="td-home-drawer-content" style={{ pointerEvents: busy ? 'none' : 'auto', opacity: busy ? .72 : 1 }}>{children}</div>
+        </>}
         {busy && <div className="td-home-drawer-sync" />}
       </aside>
     </div>

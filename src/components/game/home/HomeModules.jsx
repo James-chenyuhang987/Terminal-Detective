@@ -263,20 +263,49 @@ function AgentCard({ agent, lang, owned, active = false, profile, onBuy = null, 
 }
 
 function AgentMarketModule({ profile, onApply, onOpenModule, onEnterLobby, lang }) {
+  const zh = lang === 'zh';
+  const [tab, setTab] = useState('support');
   const ownedIds = new Set(getOwnedAgentIds(profile));
-  const coreAgents = AGENT_MARKET_CATALOG.filter(agent => agent.core && agent.purchasable);
-  const supportAgents = AGENT_MARKET_CATALOG.filter(agent => !agent.core);
+  const activeId = getActiveSupportAgentId(profile);
+  const active = AGENT_MARKET_CATALOG.find(agent => agent.id === activeId);
+  const tabs = [['support', 'users', zh ? '支援探员' : 'Support'], ['core', 'compass', zh ? '核心替换' : 'Core reserves'], ['owned', 'id', zh ? '已签约' : 'Recruited']];
+  const agents = AGENT_MARKET_CATALOG.filter(agent => tab === 'owned' ? ownedIds.has(agent.id)
+    : tab === 'core' ? agent.core && agent.purchasable : !agent.core);
+  const recruit = selected => onApply({ type: 'purchase_agent', agent_id: selected.id },
+    purchaseSuccessMessage(selected[lang].name + (selected.core ? (zh ? ' · 已加入核心候选' : ' · Added to reserves')
+      : activeId ? '' : (zh ? ' · 已设为支援' : ' · Active support')), lang));
   return <>
-    <WalletOverview profile={profile} lang={lang} />
-    <div className="td-agent-market-hero">
-      <div><div style={{ color: '#e1d0ac', fontWeight: 900, letterSpacing: '.08em' }}>{lang === 'zh' ? '探员签约处' : 'OPERATIVE RECRUITMENT'}</div><p style={{ margin: '6px 0 0', color: 'rgba(230, 223, 207,.46)', fontSize: '.58rem', lineHeight: 1.7 }}>{lang === 'zh' ? '高阶核心探员价格更高，购买后可在编队大厅替换对应核心席位；支援探员继续提供被动增益。所有探员均永久拥有。' : 'Elite core operatives cost more and can replace matching core slots in the squad lobby. Support agents continue to provide passive bonuses. All recruits are permanent.'}</p></div>
-      <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap', position: 'relative', zIndex: 1 }}><ActionButton accent="#c5a66f" onClick={() => onOpenModule('agents')}>{lang === 'zh' ? '查看我的探员' : 'MY AGENTS'}</ActionButton><ActionButton onClick={onEnterLobby}>{lang === 'zh' ? '进入战术台' : 'TACTICAL DESK'}</ActionButton></div>
+    <div className="df-tabs df-row">
+      {tabs.map(([id, icon, label]) => <button className="df-btn" key={id} aria-pressed={tab === id} onClick={() => setTab(id)}><Icon name={icon} />{label}</button>)}
+      <div><span className="df-good">{zh ? '当前支援' : 'Active support'} · </span>{active ? active.id + ' ' + active[lang].name : '—'}</div>
     </div>
-    <div style={{ color: '#e1d0ac', fontWeight: 900, margin: '4px 0 9px', letterSpacing: '.08em' }}><Icon name="crown" /> {lang === 'zh' ? '核心探员 · 高阶席位替换' : 'CORE OPERATIVES · ELITE SLOT REPLACEMENTS'}</div>
-    <div className="td-agent-market-grid">{coreAgents.map(agent => <AgentCard key={agent.id} agent={agent} lang={lang} market profile={profile} owned={ownedIds.has(agent.id)} onBuy={selected => onApply({ type: 'purchase_agent', agent_id: selected.id }, purchaseSuccessMessage(lang === 'zh' ? `${selected.zh.name} · 已加入核心候选` : `${selected.en.name} · Added to core reserves`, lang))} />)}</div>
-    <div style={{ color: '#a5c8c0', fontWeight: 900, margin: '18px 0 9px', letterSpacing: '.08em' }}><Icon name="users" /> {lang === 'zh' ? '支援探员 · 被动增益' : 'SUPPORT OPERATIVES · PASSIVE BONUSES'}</div>
-    <div className="td-agent-market-grid">{supportAgents.map(agent => <AgentCard key={agent.id} agent={agent} lang={lang} market profile={profile} owned={ownedIds.has(agent.id)} active={getActiveSupportAgentId(profile) === agent.id} onBuy={selected => onApply({ type: 'purchase_agent', agent_id: selected.id }, purchaseSuccessMessage(lang === 'zh' ? `${selected.zh.name}${getActiveSupportAgentId(profile) ? '' : ' · 已设为支援'}` : `${selected.en.name}${getActiveSupportAgentId(profile) ? '' : ' · Active support'}`, lang))} />)}</div>
-    <Panel accent="#c5a66f" style={{ marginTop: 12 }}><div style={{ color: 'rgba(255,255,255,.42)', fontSize: '.55rem', lineHeight: 1.75 }}>{lang === 'zh' ? '钻石不接入真实付费，可通过成就、案件首通、签到、七日目标与每周挑战获得。支援效果继续遵守现有 AP 折扣和混乱抗性安全上限。' : 'Diamonds remain gameplay-only. Support bonuses still obey existing AP discount and confusion-resistance safety caps.'}</div></Panel>
+    <div className="df-grid">{agents.map(agent => {
+      const copy = agent[lang];
+      const owned = ownedIds.has(agent.id);
+      const current = activeId === agent.id;
+      const affordable = profile.diamonds >= agent.cost;
+      const status = current ? (zh ? '支援中' : 'Active') : owned ? (zh ? '已签约' : 'Recruited')
+        : affordable ? (zh ? '可签约' : 'Available') : (zh ? '钻石不足' : 'Insufficient diamonds');
+      return <article className={'df-card df-stack' + (current ? ' active' : '')} key={agent.id}>
+        <div className="df-row"><span>{agent.core ? (zh ? '核心席位 ' : 'Core slot ') + (agent.core_slot + 1) : zh ? '支援探员' : 'Support'} · {agent.tier}</span>
+          <span className={owned ? 'df-good' : ''}>{status}</span></div>
+        <div className="df-profile"><span className="df-symbol" style={{ color: noirColor(agent.color) }}><Icon name={agent.icon} size={36} /></span>
+          <div><h2>{copy.name}</h2><b className="df-id">{agent.id}</b><small>{copy.role}</small></div></div>
+        <div className="df-inset df-grow"><small>{zh ? '探员能力' : 'Ability'}</small><div>{copy.ability}</div></div>
+        <div className="df-line"><span>{zh ? '能力评分' : 'Power'} <b>{agent.power}</b></span>
+          {!!agent.cost && <b className="df-gold"><Icon name="gem" /> {agent.cost}</b>}</div>
+        {!owned ? <button className="df-btn primary" disabled={!affordable} onClick={() => recruit(agent)}>
+          {affordable ? (zh ? '签约探员' : 'Recruit') : (zh ? '还差 ' : 'Need ') + (agent.cost - profile.diamonds)} <Icon name="gem" /></button>
+          : agent.core ? <button className="df-btn" onClick={onEnterLobby}>{zh ? '进入战术台' : 'Tactical desk'}</button>
+          : <button className="df-btn" aria-pressed={current} disabled={current} onClick={() => onApply({ type: 'activate_support', agent_id: agent.id },
+            zh ? copy.name + ' 已设为当前支援' : copy.name + ' is now active support')}>{current ? status : zh ? '设为支援' : 'Set support'}</button>}
+      </article>;
+    })}</div>
+    <div className="df-tabs">
+      <button className="df-btn" onClick={() => onOpenModule('agents')}>{zh ? '查看我的探员' : 'My agents'}</button>
+      <button className="df-btn" onClick={onEnterLobby}>{zh ? '进入战术台' : 'Tactical desk'}</button>
+      <small>{zh ? '签约永久有效。钻石仅通过游戏获得，支援增益受上限限制。' : 'Permanent recruits. Earn diamonds in game. Support caps apply.'}</small>
+    </div>
   </>;
 }
 
@@ -296,20 +325,56 @@ function OwnedAgentsModule({ profile, onApply, onOpenModule, onEnterLobby, lang 
 function WarehouseModule({ profile, onApply, lang, tx, busy }) {
   const [tab, setTab] = useState('inventory');
   const [quantities, setQuantities] = useState({});
+  const zh = lang === 'zh';
+  const shop = tab === 'shop';
+  const loadout = profile.equipped_items;
+  const tabs = [['inventory', 'briefcase', zh ? '我的库存' : 'Inventory'], ['shop', 'coin', zh ? '补给商店' : 'Supply store'], ['equipped', 'shield', zh ? '已装备' : 'Loadout']];
   return <>
-    <WalletOverview profile={profile} lang={lang} />
-    <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>{[['inventory', lang === 'zh' ? '持有' : 'OWNED'], ['shop', lang === 'zh' ? '商店' : 'STORE'], ['equipped', lang === 'zh' ? '已装备' : 'LOADOUT']].map(([id, label]) => <ActionButton key={id} pressed={tab === id} accent={tab === id ? '#709f9a' : '#9caaa9'} onClick={() => setTab(id)}>{label}</ActionButton>)}</div>
-    {tab === 'shop' && <Panel accent="#c5a66f" style={{ marginBottom: 12 }}><div style={{ color: '#c5a66f', fontWeight: 900, marginBottom: 7 }}>{lang === 'zh' ? '金币来源' : 'GOLD SOURCES'}</div><div style={{ color: 'rgba(255,255,255,.48)', fontSize: '.56rem', lineHeight: 1.75 }}>{lang === 'zh' ? '案件评级：S 1000 / A 750 / B 500 / C 300 / D 150 · 今日情报 +250 · 签到、新手任务与周活动' : 'Case rank: S 1000 / A 750 / B 500 / C 300 / D 150 · Daily Intel +250 · check-ins, tasks and weekly events'}</div></Panel>}
-    <div style={{ display: 'grid', gap: 10 }}>{ITEM_CATALOG.filter(item => tab === 'shop' || (tab === 'equipped' ? profile.equipped_items.includes(item.id) : profile.inventory[item.id] > 0)).map(item => {
-      const text = item[lang] || item.zh;
-      const equipped = profile.equipped_items.includes(item.id);
-      const quantity = quantities[item.id] || 1;
+    <div className="df-tabs df-row">
+      {tabs.map(([id, icon, label]) => <button key={id} className="df-btn" aria-pressed={tab === id} onClick={() => setTab(id)}><Icon name={icon} /> {label}</button>)}
+      <span>{zh ? '装备容量' : 'Slots'}　{loadout.length} / 2</span>
+    </div>
+    <div className="df-card df-stock">
+      <div><small>{zh ? '下一局调查' : 'Next case'}</small><h2>{zh ? '已装备道具' : 'Mission items'}</h2>
+        <small>{zh ? '开始新调查时应用选中的任务道具。' : 'Applied when starting a new investigation.'}</small></div>
+      {[0, 1].map(index => {
+        const item = ITEM_CATALOG.find(entry => entry.id === loadout[index]);
+        return <div key={index} className="df-inset df-profile"><Icon name={item?.icon || 'briefcase'} className="df-gold" size={28} />
+          {item ? <div>{item[lang].name}<br/><small>{item[lang].desc}</small></div> : <small>{zh ? '空置席位' : 'Empty slot'}</small>}</div>;
+      })}
+    </div>
+    {shop && <p className="df-note">{zh ? '评级金币　S 1000 / A 750 / B 500 / C 300 / D 150 · 今日情报 +250 · 签到、新手任务与周活动' : 'Case gold　S 1000 / A 750 / B 500 / C 300 / D 150 · Daily Intel +250 · Check-ins, tasks and events'}</p>}
+    <div className="df-tabs"><h2>{tab === 'inventory' ? (zh ? '库存物品' : 'Stock') : tabs.find(([id]) => id === tab)[2]}</h2></div>
+    <div className="df-grid four">{ITEM_CATALOG.filter(item => tab !== 'equipped' || loadout.includes(item.id)).map(item => {
+      const text = item[lang];
+      const equipped = loadout.includes(item.id);
+      const count = profile.inventory[item.id];
+      const room = Math.max(1, Math.min(10, item.stackLimit - count));
+      const quantity = Math.min(room, quantities[item.id] || 1);
       const quote = quotePurchase(profile, item.id, quantity);
-      const room = Math.max(1, Math.min(10, item.stackLimit - profile.inventory[item.id]));
-      return <Panel key={item.id} accent={item.currency === 'gold' ? '#c5a66f' : '#709f9a'}><div className="td-store-item"><span className="td-store-item-icon"><Icon name={item.icon} size={30} /></span><div className="td-store-item-copy"><div style={{ fontWeight: 900 }}><IconText text={text.name} /></div><div style={{ color: 'rgba(255,255,255,.42)', fontSize: '.56rem', marginTop: 4 }}><IconText text={text.desc} /></div><div style={{ color: '#a5c8c0', fontSize: '.56rem', marginTop: 5 }}>{lang === 'zh' ? '持有' : 'OWNED'} × {profile.inventory[item.id]} / {item.stackLimit}</div></div>{tab === 'shop' ? <div className="td-store-buy"><QuantityPicker lang={lang} value={quantity} max={room} onChange={value => setQuantities(current => ({ ...current, [item.id]: value }))} /><ActionButton style={!quote.canPurchase ? { opacity: .52 } : {}} accent={item.currency === 'gold' ? '#c5a66f' : '#709f9a'} onClick={() => onApply({ type: 'purchase_item', item_id: item.id, quantity: quantity }, purchaseSuccessMessage(`${text.name} ×${quantity}`, lang))}><Icon name={item.currency === 'gold' ? 'coin' : 'gem'} label={item.currency === 'gold' ? (lang === 'zh' ? '金币' : 'Gold') : (lang === 'zh' ? '钻石' : 'Diamonds')} /> {quote.totalCost || item.cost}</ActionButton>{!quote.canPurchase && <small>{quote.error === 'inventory_full' ? (lang === 'zh' ? '库存已满' : 'FULL') : (lang === 'zh' ? '资源不足' : 'INSUFFICIENT FUNDS')}</small>}</div> : item.id === 'energy_cell' ? <ActionButton disabled={busy || Number(profile.inventory.energy_cell) < 1 || profile.energy >= ENERGY_OVERFLOW_MAX} onClick={() => onApply({ type: 'consume_energy_cell' }, lang === 'zh' ? '体力 +30' : 'Energy +30')}>{tx.use}</ActionButton> : <ActionButton onClick={() => onApply({ type: 'equip_item', item_id: item.id }, equipped ? (lang === 'zh' ? '已卸下' : 'Removed') : (lang === 'zh' ? '已装备' : 'Equipped'))}>{equipped ? tx.unequip : tx.equip}</ActionButton>}</div></Panel>;
+      const full = !equipped && loadout.length >= 2;
+      return <article className={'df-card df-stack' + (equipped ? ' active' : '')} key={item.id}>
+        <div className="df-row"><span>{item.mission ? (zh ? '任务道具' : 'Mission item') : (zh ? '体力补给' : 'Energy')}</span>
+          <span className={equipped ? 'df-good' : ''}>{equipped && '✓ '}{zh ? '库存' : 'Stock'} {count} / {item.stackLimit}</span></div>
+        <div className="df-art"><span className="df-symbol"><Icon name={item.icon} size={48} /></span></div>
+        <h2>{text.name}</h2><p className="df-note df-grow">{text.desc}</p>
+        <div className="df-line"><small>{shop ? (zh ? '合计' : 'Total') : (zh ? '补给价格' : 'Unit price')}</small>
+          <b className="df-gold"><Icon name={item.currency === 'gold' ? 'coin' : 'gem'} /> {shop ? quote.totalCost : item.cost}</b></div>
+        {shop ? <>
+          <QuantityPicker lang={lang} value={quantity} max={room} onChange={value => setQuantities(current => ({ ...current, [item.id]: value }))} />
+          <button className="df-btn primary" disabled={busy || !quote.canPurchase}
+            onClick={() => onApply({ type: 'purchase_item', item_id: item.id, quantity }, purchaseSuccessMessage(text.name + ' ×' + quantity, lang))}>
+            {quote.canPurchase ? tx.buy : quote.error === 'inventory_full' ? (zh ? '库存已满' : 'Full') : (zh ? '资源不足' : 'Insufficient funds')}</button>
+        </> : !count ? <button className="df-btn" onClick={() => setTab('shop')}>{zh ? '前往商店' : 'Visit store'}</button>
+          : !item.mission ? <button className="df-btn primary" disabled={busy || profile.energy >= ENERGY_OVERFLOW_MAX}
+            onClick={() => onApply({ type: 'consume_energy_cell' }, (zh ? '体力 +' : 'Energy +') + Math.min(30, ENERGY_OVERFLOW_MAX - profile.energy))}>
+            {profile.energy >= ENERGY_OVERFLOW_MAX ? (zh ? '体力已满' : 'Energy full') : tx.use}</button>
+          : <button className="df-btn" disabled={busy || full} onClick={() => onApply({ type: 'equip_item', item_id: item.id },
+            equipped ? (zh ? '已卸下' : 'Removed') : (zh ? '已装备' : 'Equipped'))}>
+            {equipped ? tx.unequip : full ? (zh ? '装备位已满' : 'Slots full') : tx.equip}</button>}
+      </article>;
     })}</div>
-    {tab !== 'shop' && ITEM_CATALOG.every(item => tab === 'equipped' ? !profile.equipped_items.includes(item.id) : !profile.inventory[item.id]) && <Panel><div style={{ color: 'rgba(255,255,255,.4)', fontSize: '.65rem' }}>{lang === 'zh' ? '这里暂时是空的。' : 'Nothing here yet.'}</div></Panel>}
-    <div style={{ marginTop: 12, color: 'rgba(255,255,255,.32)', fontSize: '.55rem' }}>{lang === 'zh' ? `任务道具最多装备 2 件 · 当前 ${profile.equipped_items.length}/2` : `Equip up to 2 mission items · ${profile.equipped_items.length}/2`}</div>
+    {tab === 'equipped' && !loadout.length && <p className="df-note">{zh ? '尚未装备道具，请从库存中选择。' : 'Select equipment from your inventory.'}</p>}
   </>;
 }
 
@@ -350,10 +415,48 @@ function CommsModule({ profile, onApply, lang }) {
   return <div style={{ display: 'grid', gap: 9 }}>{mails.map(mail => { const read = profile.mail_read_ids.includes(mail.id); const copy = mail[lang] || mail.zh; return <Panel key={mail.id} accent={read ? '#9caaa9' : '#709f9a'}><button onClick={() => !read && onApply({ type: 'mail_read', mail_id: mail.id }, lang === 'zh' ? '已标记为已读' : 'Marked as read')} style={{ width: '100%', border: 0, background: 'transparent', color: 'inherit', cursor: 'pointer', textAlign: 'left', fontFamily: 'monospace' }}><div style={{ display: 'flex', gap: 10 }}><span style={{ fontSize: 24, color: '#709f9a' }}><Icon name={mail.icon} size={24} /></span><div><div style={{ color: read ? 'rgba(255,255,255,.5)' : '#a5c8c0', fontWeight: 900 }}><IconText text={copy[0]} /> {!read && <Icon name="mail" size={12} label={lang === 'zh' ? '未读' : 'Unread'} />}</div><div style={{ color: 'rgba(255,255,255,.48)', fontSize: '.6rem', lineHeight: 1.7, marginTop: 5 }}><IconText text={copy[1]} /></div></div></div></button>{mail.id.startsWith('case') && <div style={{ display: 'flex', gap: 7, marginTop: 9 }}>{[lang === 'zh' ? '保持联络' : 'Stay in touch', lang === 'zh' ? '档案已收到' : 'File received'].map((choice, i) => { const choiceId = `${mail.id}:${i}`; const picked = profile.mail_reply_choices.some(value => value.startsWith(`${mail.id}:`)); return <ActionButton key={choice} disabled={picked} onClick={() => onApply({ type: 'mail_reply', mail_id: mail.id, choice_id: choiceId }, lang === 'zh' ? '回复已发送' : 'Reply sent')}>{picked ? <><Icon name="check" /> {lang === 'zh' ? '已回复' : 'REPLIED'}</> : choice}</ActionButton>; })}</div>}</Panel>; })}</div>;
 }
 
+const MEDALS = {
+  investigation: ['compass', 'trophy', 'archive', 'crown'], evidence: ['search', 'fingerprint', 'link', 'globe'],
+  reasoning: ['link', 'network', 'check', 'eye'], efficiency: ['bolt', 'clock', 'shield', 'terminal'],
+  growth: ['id', 'users', 'settings', 'sliders'], activity: ['calendar', 'check', 'book', 'gift'],
+};
+
 function AchievementsModule({ profile, onApply, lang, tx }) {
   const [filter, setFilter] = useState('all');
-  const groups = ['all', ...Object.keys(GROUP_LABEL)];
-  return <><div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>{groups.map(group => <ActionButton key={group} pressed={filter === group} accent={filter === group ? '#709f9a' : '#9caaa9'} onClick={() => setFilter(group)}>{group === 'all' ? (lang === 'zh' ? '全部' : 'ALL') : GROUP_LABEL[group][lang === 'zh' ? 0 : 1]}</ActionButton>)}</div><div style={{ display: 'grid', gap: 9 }}>{ACHIEVEMENTS.filter(item => filter === 'all' || item.category === filter).map(item => { const unlocked = profile.achievements.includes(item.id); const claimed = profile.reward_claims.includes(`achievement:${item.id}`); const progress = achievementProgress(profile, item.id); const text = item[lang] || item.zh; return <Panel key={item.id} accent={unlocked ? '#c5a66f' : '#9caaa9'}><div style={{ display: 'flex', gap: 10, alignItems: 'center' }}><span style={{ fontSize: 25, opacity: unlocked ? 1 : .35 }}><Icon name={unlocked ? 'trophy' : 'lock'} size={25} /></span><div style={{ flex: 1 }}><div style={{ color: unlocked ? '#c5a66f' : 'rgba(255,255,255,.45)', fontWeight: 900 }}><IconText text={text.name} /></div><div style={{ color: 'rgba(255,255,255,.38)', fontSize: '.55rem', marginTop: 4 }}><IconText text={text.desc} /> · {progress.current}/{progress.target} · <Icon name="gem" label={lang === 'zh' ? '钻石' : 'Diamonds'} /> {item.reward}</div><div style={{ height: 3, marginTop: 7, borderRadius: 3, background: 'rgba(255,255,255,.07)' }}><div style={{ height: '100%', width: `${(progress.current / progress.target) * 100}%`, borderRadius: 3, background: unlocked ? '#c5a66f' : '#709f9a', transition: 'width .3s' }} /></div></div><ActionButton disabled={!unlocked || claimed} accent="#c5a66f" onClick={() => onApply({ type: 'claim_achievement', achievement_id: item.id }, lang === 'zh' ? `领取 ${item.reward} 钻石` : `Claimed ${item.reward} diamonds`)}>{claimed ? tx.claimed : unlocked ? tx.claim : tx.locked}</ActionButton></div></Panel>; })}</div></>;
+  const zh = lang === 'zh';
+  const total = knownAchievementCount(profile);
+  const claimed = item => profile.reward_claims.includes('achievement:' + item.id);
+  const ready = ACHIEVEMENTS.filter(item => profile.achievements.includes(item.id) && !claimed(item));
+  const percent = Math.round(100 * total / ACHIEVEMENTS.length);
+  return <>
+    <div className="df-card df-profile">
+      <span className="df-symbol"><Icon name="trophy" size={34} /></span>
+      <div><small>{zh ? '已达成' : 'Earned'}</small><h2>{total} / {ACHIEVEMENTS.length}</h2></div>
+      <div className="df-grow"><div className="df-meter"><i style={{ width: percent + '%' }} /></div><small>{percent}%</small></div>
+      <div><h2>{ready.length}</h2><small>{zh ? '奖励可领取' : 'Ready to claim'}</small></div>
+    </div>
+    <div className="df-tabs df-categories">{['all', ...Object.keys(GROUP_LABEL)].map(group =>
+      <button className="df-btn" key={group} aria-pressed={filter === group} onClick={() => setFilter(group)}>
+        {group === 'all' ? (zh ? '全部' : 'All') : GROUP_LABEL[group][zh ? 0 : 1]}</button>)}</div>
+    <div className="df-grid four">{ACHIEVEMENTS.filter(item => filter === 'all' || item.category === filter).map(item => {
+      const unlocked = profile.achievements.includes(item.id);
+      const available = ready.includes(item);
+      const { current, target } = achievementProgress(profile, item.id);
+      const copy = item[lang];
+      const position = ACHIEVEMENTS.filter(entry => entry.category === item.category).indexOf(item);
+      return <article key={item.id} className={'df-card df-stack df-honor' + (available ? ' active' : '')}>
+        <div className="df-row"><span>{GROUP_LABEL[item.category][zh ? 0 : 1]}</span>
+          <span className={claimed(item) ? 'df-good' : ''}>{claimed(item) ? tx.claimed : unlocked ? (zh ? '可领取' : 'Ready') : tx.locked}</span></div>
+        <span className={'df-symbol' + (unlocked ? '' : ' df-locked')}><Icon name={MEDALS[item.category][position]} size={32} /></span>
+        <h3>{copy.name}</h3><p className="df-note df-grow">{copy.desc}</p>
+        <div className="df-pair"><div className="df-meter"><i style={{ width: Math.min(100, 100 * current / target) + '%' }} /></div><small>{current} / {target}</small></div>
+        <div className="df-line"><b className="df-gold"><Icon name="gem" /> {item.reward}</b>
+          {available ? <button className="df-btn primary" onClick={() => onApply({ type: 'claim_achievement', achievement_id: item.id },
+            zh ? '领取 ' + item.reward + ' 钻石' : 'Claimed ' + item.reward + ' diamonds')}>{tx.claim}</button>
+            : <Icon className={unlocked ? 'df-good' : ''} name={unlocked ? 'check' : 'lock'} />}</div>
+      </article>;
+    })}</div>
+  </>;
 }
 
 function CheckinModule({ profile, onCheckin, lang, tx }) {

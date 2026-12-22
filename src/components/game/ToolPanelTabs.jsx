@@ -14,7 +14,8 @@ export const TOOL_TABS = [
 
 export default function ToolPanelTabs({ active, onChange, accentColor: legacyAccentColor, badges = {} }) {
   const { lang } = useLang();
-  const accentColor = noirColor(legacyAccentColor);
+  const archive = active === 'link';
+  const accentColor = archive ? '#dfbf83' : noirColor(legacyAccentColor);
   const zh = lang === 'zh';
 
   return (
@@ -34,11 +35,11 @@ export default function ToolPanelTabs({ active, onChange, accentColor: legacyAcc
               style={{
                 position: 'relative', cursor: 'pointer',
                 display: 'flex', alignItems: 'center', gap: 5,
-                padding: '6px 9px', borderRadius: 8,
-                fontFamily: 'monospace', fontSize: '0.6rem', letterSpacing: '0.04em',
+                padding: '6px 9px', borderRadius: archive ? 3 : 8,
+                fontFamily: archive ? 'system-ui' : 'monospace', fontSize: archive ? 13 : '0.6rem', letterSpacing: '0.04em',
                 border: `1px solid ${on ? accentColor : `${accentColor}25`}`,
                 background: on ? `${accentColor}1f` : 'rgba(255,255,255,0.02)',
-                color: on ? accentColor : `${accentColor}99`,
+                color: on ? accentColor : archive ? '#d0c1a9' : `${accentColor}99`,
                 transition: 'all 0.2s',
               }}>
               <Icon name={tab.icon} size={15} />

@@ -286,7 +286,7 @@ function SkillTooltip({ id, skill, prerequisite, position, color, state, investi
 }
 
 // ── Main SkillTreePanel ────────────────────────────────────────────────────────
-export default function SkillTreePanel({ agentIdx, progression = [], loadout = [], onChange, disabled = false,
+export default function SkillTreePanel({ agentIdx, progression = [], loadout = [], onChange, disabled = false, archive = false,
   investigationVersion = 2, skillsRevision = INVESTIGATION_SKILLS_REVISION }) {
   const { lang } = useLang();
   const zh = lang === 'zh';
@@ -299,6 +299,7 @@ export default function SkillTreePanel({ agentIdx, progression = [], loadout = [
     const ids = loadout.find(row => row?.agent_id === agentId)?.skill_ids ?? loadout[index];
     return Array.isArray(ids) ? ids : [];
   });
+  const [selectedSkill, setSelectedSkill] = useState('');
   const [hoveredId, setHoveredId] = useState(null);
   const [focusedId, setFocusedId] = useState(null);
   const [dismissedId, setDismissedId] = useState(null);
@@ -337,6 +338,42 @@ export default function SkillTreePanel({ agentIdx, progression = [], loadout = [
 
   // Determine node state
   const getNodeState = skill => skillNodeState(skills, skill.id, equippedIds, level);
+
+  if (archive) {
+    const selected = skills.find(skill => skill.id === selectedSkill) || skills.find(skill => getNodeState(skill) === 'available') || skills[0];
+    const state = getNodeState(selected);
+    const previous = skills[skills.indexOf(selected) - 1];
+    const caption = {
+      locked: zh ? '待解锁' : 'Locked', equipped: zh ? '已装备' : 'Equipped',
+      available: zh ? '可装备' : 'Available', prerequisite: zh ? '缺少前置' : 'Requires prior skill',
+    };
+    const title = skill => zh ? skill.name : skill.nameEn;
+    const effect = skill => skillEffectScope(skill, lang, investigationVersion, skillsRevision);
+    return <div className="df-training">
+      <section className="df-card">
+        <div className="df-row"><h2>{zh ? '技能进阶' : 'Progression'}</h2>{caption.equipped} {equippedIds.length} / {skills.length}</div>
+        {skills.map(skill => <button key={skill.id} className="df-skill" aria-pressed={skill === selected} onClick={() => setSelectedSkill(skill.id)}>
+          <small>Lv.{skill.unlock_level}</small><span className="df-symbol"><Icon name={skill.icon} size={22}/></span>
+          <span className="df-grow"><strong>{title(skill)}</strong><small>{effect(skill)}</small></span>
+          <span className={getNodeState(skill) === 'equipped' ? 'df-good' : 'df-gold'}>{caption[getNodeState(skill)]}</span>
+        </button>)}
+      </section>
+      <section className="df-card df-stack">
+        <div className="df-row">{zh ? '当前选中' : 'Selected'}<span>{caption[state]}</span></div>
+        <div className="df-profile"><span className="df-symbol"><Icon name={selected.icon} size={32}/></span>
+          <div><small>Lv.{selected.unlock_level}</small><h2>{title(selected)}</h2>{zh && <small>{selected.nameEn}</small>}</div></div>
+        <h3>{zh ? '调查效果' : 'Investigation effect'}</h3><p>{effect(selected)}</p>
+        {previous && <div className="df-line">{zh ? '前置技能' : 'Prerequisite'}<b>{equippedIds.includes(previous.id) && '✓ '}{title(previous)}</b></div>}
+        <div className="df-line">{zh ? '等级要求' : 'Level required'}<b>{level >= selected.unlock_level && '✓ '}Lv.{selected.unlock_level}</b></div>
+        <button className="df-btn primary" disabled={disabled || !['available', 'equipped'].includes(state)} onClick={() => { setSelectedSkill(selected.id); handleSkillClick(selected); }}>
+          {state === 'equipped' ? (zh ? '卸下技能' : 'Unequip') : state === 'available' ? (zh ? '装备技能' : 'Equip') : caption[state]}</button>
+        <button className="df-btn" disabled={disabled || !canEquipAll} onClick={handleEquipAll}><Icon name="bolt" />{zh ? '一键装备可用技能' : 'Equip all available skills'}</button>
+        <small>{zh ? '卸下前置技能会同时卸下后续技能。仅对新开的案件生效。' : 'Removing a prerequisite removes dependent skills. Changes apply to new cases.'}</small>
+        {!!equippedIds.length && <><h3>{zh ? '已装备效果' : 'Equipped effects'}</h3>
+          {skills.filter(skill => equippedIds.includes(skill.id)).map(skill => <p key={skill.id} className="df-good">✓ {title(skill)} · {effect(skill)}</p>)}</>}
+      </section>
+    </div>;
+  }
 
   const activeId = focusedId || hoveredId;
   const activeSkill = activeId !== dismissedId ? skills.find(s => s.id === activeId) : null;

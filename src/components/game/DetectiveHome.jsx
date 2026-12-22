@@ -462,7 +462,7 @@ export default function DetectiveHome({ onEnterLobby, onOpenCases, onSelectCase,
       {module && module !== 'settings' && (() => {
         const meta = getHomeModuleMeta(module, lang);
         return (
-          <HomeDrawer {...meta} onClose={() => setModule(null)} busy={busy}>
+          <HomeDrawer {...meta} wallet={profile} onClose={() => setModule(null)} busy={busy}>
             <Suspense fallback={<HomeModuleSkeleton lang={lang} />}>
               <HomeModules
                 moduleKey={module} profile={profile} busy={busy}

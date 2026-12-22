@@ -47,8 +47,8 @@ function FieldPanel({ title, children, onClose = null, active = true, kind = '' 
   }, [active, kind]);
   return <section ref={ref} tabIndex={-1} className={`td-theater-panel ${kind ? `is-${kind}` : ''}`} aria-label={title} role={kind === 'report' ? 'dialog' : undefined} aria-modal={kind === 'report' ? true : undefined} onKeyDown={event => {
     if (event.key === 'Escape' && onClose) { event.stopPropagation(); onClose(); }
-    if (kind === 'report' && event.key === 'Tab') {
-      const items = Array.from(event.currentTarget.querySelectorAll('button:not(:disabled), input:not(:disabled), summary, [href], [tabindex="0"]'))
+    if (event.key === 'Tab' && (kind === 'report' || (kind === 'tools' && event.currentTarget.querySelector('.td-link-workspace')))) {
+      const items = Array.from(event.currentTarget.querySelectorAll('button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), summary, [href], [tabindex="0"]'))
         .filter(element => element instanceof HTMLElement).filter(element => element.getClientRects().length > 0);
       if (!items.length) return;
       const current = document.activeElement;

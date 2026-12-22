@@ -7,6 +7,12 @@ import {
   normalizeCommandPlan,
 } from '@/game/commandSystem';
 
+export function planDescription(item, zh) {
+  return item.id === 'emergency_throttle'
+        ? (zh ? 'AP 首次不高于 6 时获得 2 AP 额度，逐次抵扣后续收费核验、证据问询或专属核验。' : 'At 6 AP or less, gain 2 AP credit toward subsequent paid inspections, evidence questions or special verification.')
+        : zh ? item.desc : item.descEn;
+}
+
 function PlanOption({ item, selected, onClick, lang, disabled }) {
   const zh = lang === 'zh';
   return (
@@ -20,9 +26,7 @@ function PlanOption({ item, selected, onClick, lang, disabled }) {
     >
       <span><Icon name={item.icon} /></span>
       <strong>{zh ? item.name : item.nameEn}</strong>
-      <small>{item.id === 'emergency_throttle'
-        ? (zh ? 'AP 首次不高于 6 时获得 2 AP 额度，逐次抵扣后续收费核验、证据问询或专属核验。' : 'At 6 AP or less, gain 2 AP credit toward subsequent paid inspections, evidence questions or special verification.')
-        : zh ? item.desc : item.descEn}</small>
+      <small>{planDescription(item, zh)}</small>
       {selected && <i>✓</i>}
     </button>
   );

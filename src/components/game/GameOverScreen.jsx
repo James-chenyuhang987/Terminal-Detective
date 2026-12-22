@@ -1,16 +1,15 @@
-import Icon, { IconText } from '@/components/ui/Icon';
+import Icon from '@/components/ui/Icon';
 import React, { useEffect, useState, useRef, useCallback } from 'react';
 import {
   getLevelFromXP, getXPToNextLevel, LEVEL_XP_TABLE, MAX_LEVEL,
 } from '@/game/agentProgression';
-import { DETECTIVE_LEVEL_CAP, XP_PER_LEVEL, normalizeAgentProgression } from '@/game/playerProfile';
+import { CASE_GOLD_REWARD, FIRST_CLEAR_DIAMONDS, DETECTIVE_LEVEL_CAP, XP_PER_LEVEL, normalizeAgentProgression } from '@/game/playerProfile';
 import { useProfile } from '@/lib/ProfileContext.jsx';
 import CaseReconstruction from '@/components/game/investigation/CaseReconstruction.jsx';
 import { agentAdvancementSummary } from '@/game/settlementPresentation.js';
 import { useLang } from '@/lib/lang.jsx';
 import { normalizeCaseScore } from '@/game/caseEvaluation';
 import { usePresentationMotion } from '@/components/ui/usePresentationMotion';
-import SlicedTitle from '@/components/ui/SlicedTitle';
 import { useSettings } from '@/lib/settings.jsx';
 
 // ── XP formula ────────────────────────────────────────────────────────────────
@@ -168,17 +167,17 @@ function XPBar({ oldXP, newXP, color, agentIdx, agentName, agentIcon, delay = 0,
           {level}
         </div>
         <div style={{ flex: 1 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', marginBottom: 4 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               <span style={{ fontSize: 14 }}><Icon name={agentIcon} /></span>
               <span style={{ color, fontSize: '0.72rem', fontFamily: 'monospace', fontWeight: 700 }}>{agentName}</span>
               {didLevelUp && flash && (
-                <span style={{ fontSize: '0.5rem', color: '#fff', fontFamily: 'monospace', background: color, borderRadius: 4, padding: '1px 6px', fontWeight: 900, animation: 'level-badge-in 0.4s cubic-bezier(.22,1,.36,1) both' }}>
+                <span style={{ fontSize: 13, color: '#fff', fontFamily: 'monospace', background: color, borderRadius: 4, padding: '1px 6px', fontWeight: 900, animation: 'level-badge-in 0.4s cubic-bezier(.22,1,.36,1) both' }}>
                   Lv.{getLevelFromXP(oldXP)} → Lv.{finalLevel}
                 </span>
               )}
             </div>
-            <span style={{ color: `${color}70`, fontSize: '0.58rem', fontFamily: 'monospace' }}>
+            <span style={{ color: 'var(--muted)', fontSize: 13, fontFamily: 'monospace' }}>
               {isMax ? 'MAX LEVEL' : `${current} / ${needed} XP`}
             </span>
           </div>
@@ -189,7 +188,7 @@ function XPBar({ oldXP, newXP, color, agentIdx, agentName, agentIcon, delay = 0,
         </div>
       </div>
       {flash && newXP > oldXP && (
-        <div style={{ marginLeft: 48, marginBottom: 4, fontSize: '0.58rem', fontFamily: 'monospace', color: `${color}90`, animation: 'fade-in-up 0.4s ease both' }}>
+        <div style={{ marginLeft: 48, marginBottom: 4, fontSize: 13, fontFamily: 'monospace', color, animation: 'fade-in-up 0.4s ease both' }}>
           +{newXP - oldXP} XP {lang === 'zh' ? '获得' : 'EARNED'}
         </div>
       )}
@@ -197,35 +196,6 @@ function XPBar({ oldXP, newXP, color, agentIdx, agentName, agentIcon, delay = 0,
   );
 }
 
-// ── Score grade ring ──────────────────────────────────────────────────────────
-function ScoreRing({ score, isPassed }) {
-  const { lang } = useLang();
-  const { motionEnabled } = usePresentationMotion();
-  const colors = { S: '#8aaa91', A: '#709f9a', B: '#c19a63', C: '#c19a63', D: '#c77c78' };
-  const color = colors[score] || '#888';
-  const [visible, setVisible] = useState(false);
-  useEffect(() => {
-    if (!motionEnabled) { setVisible(true); return; }
-    const timer = setTimeout(() => setVisible(true), 200);
-    return () => clearTimeout(timer);
-  }, [motionEnabled]);
-  return (
-    <div style={{
-      width: 110, height: 110, borderRadius: '50%', flexShrink: 0,
-      border: `3px solid ${color}`,
-      background: `radial-gradient(circle, ${color}18 0%, transparent 70%)`,
-      display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-      boxShadow: `0 0 0 6px ${color}0c`,
-      transform: visible ? 'scale(1)' : 'scale(0.3)', opacity: visible ? 1 : 0,
-      transition: 'all 0.6s cubic-bezier(.22,1,.36,1)',
-    }}>
-      <div style={{ fontSize: '3rem', fontWeight: 900, fontFamily: 'monospace', color, textShadow: 'none', lineHeight: 1 }}>{score}</div>
-      <div style={{ fontSize: '0.5rem', fontFamily: 'monospace', color: `${color}80`, letterSpacing: '0.15em', marginTop: 2 }}>{isPassed ? (lang === 'zh' ? '已侦破' : 'SOLVED') : (lang === 'zh' ? '失败' : 'FAILED')}</div>
-    </div>
-  );
-}
-
-// ── XP Source Row ─────────────────────────────────────────────────────────────
 function XPSourceRow({ label, val, color, icon, delay, sublabel }) {
   const { motionEnabled } = usePresentationMotion();
   const [visible, setVisible] = useState(!motionEnabled);
@@ -248,8 +218,8 @@ function XPSourceRow({ label, val, color, icon, delay, sublabel }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <span style={{ fontSize: 14 }}><Icon name={icon} /></span>
         <div>
-          <div style={{ color: 'rgba(255,255,255,0.7)', fontSize: '0.65rem', fontFamily: 'monospace' }}>{label}</div>
-          {sublabel && <div style={{ color: 'rgba(255,255,255,0.35)', fontSize: '0.55rem', fontFamily: 'monospace' }}>{sublabel}</div>}
+          <div style={{ color: 'rgba(255,255,255,0.7)', fontSize: 13, fontFamily: 'monospace' }}>{label}</div>
+          {sublabel && <div style={{ color: 'var(--muted)', fontSize: 13, fontFamily: 'monospace' }}>{sublabel}</div>}
         </div>
       </div>
       <div style={{ color: val < 0 ? '#c77c78' : color, fontWeight: 900, fontSize: '0.78rem', fontFamily: 'monospace', textShadow: 'none', minWidth: 60, textAlign: 'right' }}>
@@ -298,6 +268,8 @@ export default function GameOverScreen({ judgeResult, gameState, caseData, inves
       setSettledDetective(result?.profile ? {
         level: result.profile.level,
         xp: result.profile.xp,
+        firstClear: (result.result || result).firstClear === true,
+        difficulty: (result.result || result).summary?.difficulty,
       } : null);
       setSettlementStatus('saved');
     } catch {
@@ -324,159 +296,122 @@ export default function GameOverScreen({ judgeResult, gameState, caseData, inves
     ...(xpGain.outcomeAdjustment < 0 ? [{ label: zh ? '未结案经验调整' : 'UNSOLVED CASE ADJUSTMENT', sublabel: zh ? '报告未通过，但已保留调查过程经验' : 'The report was rejected, but process XP is retained', val: xpGain.outcomeAdjustment, color: '#c77c78', icon: '📝' }] : []),
   ] : [];
 
+  const dimensions = Array.isArray(judgeResult?.evidence_review?.dimensions) ? judgeResult.evidence_review.dimensions : [];
+  const reviewLabels = zh
+    ? { opportunity: '机会', method: '手段', motive: '动机', timeline: '时间线' }
+    : { opportunity: 'Opportunity', method: 'Method', motive: 'Motive', timeline: 'Timeline' };
+  const firstReward = isPassed && settledDetective?.firstClear && FIRST_CLEAR_DIAMONDS[settledDetective.difficulty || caseData?.difficulty];
+  const clueTotal = caseData?.clue_dictionary?.length || 0;
+  const metrics = [
+    [zh ? '证据发现' : 'Clues', (gameState.unlocked_clues?.length || 0) + (clueTotal ? ' / ' + clueTotal : '')],
+    [zh ? '剩余 AP' : 'AP left', gameState.action_points_left || 0],
+    [zh ? '调查回合' : 'Turns', gameState.turn_count || 0],
+    [zh ? '最终混乱' : 'Final confusion', (gameState.confusion_score || 0) + '%'],
+  ];
   return (
-    <div className="td-game-over td-page-shell" style={{
-      minHeight: '100dvh',
-      background: 'radial-gradient(ellipse at 30% 10%, #08121c 0%, #08121c 60%)',
-      fontFamily: "'Courier New', monospace",
-      display: 'flex', flexDirection: 'column', alignItems: 'center',
-      padding: '32px 16px', overflowY: 'auto', color: '#fff',
-    }}>
-      <div style={{ position: 'fixed', inset: 0, pointerEvents: 'none', zIndex: 0, background: 'repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.15) 2px,rgba(0,0,0,0.15) 4px)' }} />
-
-      <div style={{ position: 'relative', zIndex: 1, width: '100%', maxWidth: 700 }}>
-
-        {/* Header */}
-        <div style={{ textAlign: 'center', marginBottom: 28, animation: 'go-in 0.6s cubic-bezier(.22,1,.36,1) both' }}>
-          <div style={{ display: 'inline-block', border: `1px solid ${mainColor}50`, borderRadius: 6, padding: '3px 14px', fontSize: '0.55rem', fontFamily: 'monospace', color: `${mainColor}80`, letterSpacing: '0.25em', marginBottom: 12, background: `${mainColor}08` }}>
-            ◈ {zh ? '案件归档' : 'CASE CLOSED'} · {caseData?.case_id || 'NEON_BLOOD_01'} · {new Date().toLocaleDateString(zh ? 'zh-CN' : 'en-US')}
-          </div>
-          <SlicedTitle as="h1" style={{ fontSize: 'clamp(1.6rem, 5vw, 3rem)', margin: 0, color: mainColor }}>
-            {isPassed ? (zh ? '案件终结' : 'CASE SOLVED') : (zh ? '调查失败' : 'INVESTIGATION FAILED')}
-          </SlicedTitle>
-          <div style={{ color: 'rgba(255,255,255,0.4)', fontSize: '0.7rem', marginTop: 6, letterSpacing: '0.2em' }}>{caseData?.title} · {caseData?.subtitle}</div>
-        </div>
-
-        {/* Score + critique */}
-        <div style={{ display: 'flex', gap: 20, alignItems: 'flex-start', marginBottom: 24, animation: 'go-in 0.6s 0.15s cubic-bezier(.22,1,.36,1) both', flexWrap: 'wrap' }}>
-          <ScoreRing score={score} isPassed={isPassed} />
-          <div style={{ flex: 1, minWidth: 200 }}>
-            <div style={{ color: mainColor, fontSize: '0.75rem', fontWeight: 700, marginBottom: 4, letterSpacing: '0.08em' }}>{scoreTitle}</div>
-            <div style={{ color: 'rgba(255,255,255,0.6)', fontSize: '0.68rem', lineHeight: 1.7, marginBottom: 10 }}>{judgeResult?.critique || (zh ? '调查记录已归档。' : 'Investigation record archived.')}</div>
-            <div style={{ color: isPassed ? 'rgba(138, 170, 145,.72)' : 'rgba(193, 154, 99,.78)', fontSize: '0.56rem', lineHeight: 1.6, marginBottom: 10 }}>
-              {isPassed
-                ? (zh ? 'C 级为基础结案门槛；效率与证据完整度用于提高评级和经验。' : 'Grade C is the closure threshold; efficiency and evidence completeness improve rank and XP.')
-                : (zh ? 'D 级表示核心结论仍不正确；本局调查过程经验不会清零。' : 'Grade D means the core conclusion is still incorrect; process XP from this run is retained.')}
-            </div>
-            <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
-              {[
-                { label: zh ? '总回合' : 'TURNS', val: gameState.turn_count || 0, icon: '🔄' },
-                { label: zh ? '发现线索' : 'CLUES', val: `${gameState.unlocked_clues?.length || 0}/${caseData?.clue_dictionary?.length || 0}`, icon: '🔍' },
-                { label: zh ? '剩余AP' : 'AP LEFT', val: gameState.action_points_left || 0, icon: '⚡' },
-                { label: zh ? '混乱峰值' : 'CONFUSION', val: `${gameState.confusion_score || 0}%`, icon: '🌀' },
-              ].map(s => (
-                <div key={s.label} style={{ textAlign: 'center' }}>
-                  <div style={{ color: mainColor, fontSize: '1rem', fontWeight: 900 }}><Icon name={s.icon} /> {s.val}</div>
-                  <div style={{ color: 'rgba(255,255,255,0.3)', fontSize: '0.5rem', letterSpacing: '0.1em' }}>{s.label}</div>
-                </div>
-              ))}
-            </div>
+    <div className="td-game-over td-page-shell td-folio">
+      <div className="df-wrap">
+        <div className="df-top"><small>{caseData?.case_id}　{new Date().toLocaleDateString(zh ? 'zh-CN' : 'en-US')}</small>
+          <div role="status" className="df-tag">
+            {settlementCanLeave ? <span className="df-good"><Icon name="check"/> {zh ? '已同步至云端' : 'Saved to cloud'}</span>
+              : settlementStatus === 'error' ? <><span>{zh ? '结算未确认，重试不会重复发奖' : 'Unconfirmed. Safe to retry.'}</span>
+                <button className="df-btn" onClick={() => void syncSettlement()}>{zh ? '重试' : 'Retry'}</button></>
+                : (zh ? '正在同步调查结算…' : 'Syncing settlement…')}
           </div>
         </div>
-
-        <CaseReconstruction gameState={gameState} investigation={investigation} judgeResult={judgeResult} npcs={caseData?.npcs} zones={caseData?.scene?.zones} />
-
-        {/* XP breakdown */}
-        <div className="td-ui-card td-result-panel" style={{ border: '1px solid rgba(112, 159, 154,0.15)', borderRadius: 14, background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(10px)', padding: '16px 18px', marginBottom: 20, animation: 'go-in 0.6s 0.3s cubic-bezier(.22,1,.36,1) both' }}>
-          <div style={{ color: 'rgba(112, 159, 154,0.7)', fontSize: '0.58rem', letterSpacing: '0.2em', marginBottom: 10, fontFamily: 'monospace' }}>◈ {zh ? '经验值结算明细' : 'XP BREAKDOWN'}</div>
-          {BONUS_ROWS.map((r, i) => (
-            <XPSourceRow key={i} label={r.label} val={r.val} color={r.color} icon={r.icon} delay={400 + i * 180} sublabel={r.sublabel} />
-          ))}
-          <div style={{ borderTop: '1px solid rgba(255,255,255,0.08)', marginTop: 10, paddingTop: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ color: 'rgba(255,255,255,0.7)', fontSize: '0.72rem', fontWeight: 700, fontFamily: 'monospace' }}>{zh ? '本局总计获得' : 'TOTAL EARNED'}</span>
-            <span style={{ color: '#8aaa91', fontSize: '1.2rem', fontWeight: 900, fontFamily: 'monospace', textShadow: 'none' }}>
-              {!xpGain ? (zh ? '等待云端确认' : 'AWAITING CLOUD') : phase !== 'summary' ? <Counter target={xpGain.total} suffix=" XP" color="#8aaa91" duration={1200} /> : `+${xpGain.total} XP`}
-            </span>
-          </div>
-        </div>
-
-        {phase === 'xp' && settledDetective && (
-          <div className={`td-ui-card td-result-panel td-detective-level-result ${settledDetective.level > oldDetective.level ? 'is-level-up' : ''}`} style={{
-            border: `1px solid ${settledDetective.level > oldDetective.level ? 'rgba(197, 166, 111,.48)' : 'rgba(112, 159, 154,.2)'}`,
-            borderRadius: 14, padding: '14px 16px', marginBottom: 20, position: 'relative', overflow: 'hidden',
-            background: settledDetective.level > oldDetective.level
-              ? 'linear-gradient(135deg,rgba(197, 166, 111,.15),rgba(112, 159, 154,.07))'
-              : 'linear-gradient(135deg,rgba(112, 159, 154,.08),rgba(0,0,0,.5))',
-            animation: 'go-in .55s cubic-bezier(.22,1,.36,1) both',
-          }}>
-            <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr auto', alignItems: 'center', gap: 13 }}>
-              <div style={{ width: 46, height: 46, borderRadius: '50%', display: 'grid', placeItems: 'center', border: '1px solid rgba(197, 166, 111,.72)', background: 'rgba(197, 166, 111,.1)', color: '#c5a66f', fontWeight: 900, boxShadow: '0 0 18px rgba(197, 166, 111,.2)' }}>{settledDetective.level}</div>
-              <div style={{ minWidth: 0 }}>
-                <div style={{ color: settledDetective.level > oldDetective.level ? '#e1d0ac' : '#a5c8c0', fontSize: '.67rem', fontWeight: 900, letterSpacing: '.1em' }}>
-                  {settledDetective.level > oldDetective.level
-                    ? (zh ? `侦探等级提升 · LV.${settledDetective.level}` : `DETECTIVE LEVEL UP · LV.${settledDetective.level}`)
-                    : (zh ? `侦探成长 · LV.${settledDetective.level}` : `DETECTIVE PROGRESS · LV.${settledDetective.level}`)}
-                </div>
-                <div style={{ height: 6, borderRadius: 999, overflow: 'hidden', background: 'rgba(255,255,255,.08)', marginTop: 8 }}>
-                  <div style={{ width: `${settledDetective.level >= DETECTIVE_LEVEL_CAP ? 100 : Math.min(100, settledDetective.xp / XP_PER_LEVEL * 100)}%`, height: '100%', borderRadius: 999, background: 'linear-gradient(90deg,#709f9a,#a5c8c0,#e1d0ac)', boxShadow: '0 0 12px rgba(112, 159, 154,.5)' }} />
-                </div>
-                <div style={{ color: 'rgba(230, 223, 207,.42)', fontSize: '.52rem', marginTop: 5 }}>
-                  {settledDetective.level >= DETECTIVE_LEVEL_CAP ? 'MAX' : `${settledDetective.xp}/${XP_PER_LEVEL} XP`}
-                </div>
-              </div>
-              <div style={{ color: '#8aaa91', fontWeight: 900, fontSize: '.75rem', whiteSpace: 'nowrap' }}>+{xpGain.total} XP</div>
+        <header className="df-title"><span>{isPassed ? 'CASE CLOSED' : 'CASE UNSOLVED'}</span>
+          <h1>{zh ? '结案卷宗' : 'Case dossier'}</h1>{caseData?.title} {caseData?.subtitle}
+        </header>
+        <div className="df-results">
+          <article className="df-card df-stack">
+            <div className="df-row">{zh ? '最终评价' : 'Assessment'}<b style={{color: mainColor}}>
+              {isPassed ? (zh ? '调查成功' : 'Solved') : (zh ? '调查失败' : 'Unsolved')}</b></div>
+            <div className="df-profile df-verdict">
+              <div className="df-stamp" style={{color: isPassed ? 'var(--gold)' : 'var(--bad)'}}>{zh ? '最终评级' : 'GRADE'}<b>{score}</b></div>
+              <div className="df-stack"><h2>{scoreTitle}</h2><p>{judgeResult?.critique}</p>
+                <small>{isPassed ? (zh ? 'C 级为基础结案门槛，效率与证据完整度可提高评级和经验。' : 'Grade C closes a case. Efficiency and evidence completeness improve rank and XP.')
+                  : (zh ? '核心结论仍不正确，本局调查过程经验会保留。' : 'The core conclusion is incorrect. Investigation XP is retained.')}</small></div>
             </div>
-            {settledDetective.level > oldDetective.level && <div style={{ marginTop: 10, paddingTop: 9, borderTop: '1px solid rgba(197, 166, 111,.15)', color: 'rgba(244,220,167,.68)', fontSize: '.54rem' }}>{zh ? '新的等级奖励已解锁，可在首页“等级之路”领取。' : 'A new reward is ready on the Level Road at Home.'}</div>}
-          </div>
-        )}
-
-        {/* Agent XP bars */}
-        {phase === 'xp' && newProg && (
-          <div className="td-ui-card td-result-panel" style={{ border: '1px solid rgba(155, 154, 174,0.2)', borderRadius: 14, background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(10px)', padding: '16px 18px', marginBottom: 20, animation: 'go-in 0.5s cubic-bezier(.22,1,.36,1) both', position: 'relative', overflow: 'hidden' }}>
-            <div style={{ color: 'rgba(155, 154, 174,0.8)', fontSize: '0.58rem', letterSpacing: '0.2em', marginBottom: 14, fontFamily: 'monospace' }}>◈ {zh ? '探员晋升档案' : 'AGENT ADVANCEMENT'}</div>
-            {AGENT_NAMES.map((name, i) => (
-              <XPBar
-                key={i} agentIdx={i} agentName={zh ? name : ['NEXUS-01', 'AURORA-09', 'CIPHER-47'][i]}
-                agentIcon={AGENT_ICONS[i]} color={AGENT_COLORS[i]}
-                oldXP={oldProg[i]?.xp || 0} newXP={newProg[i]?.xp || 0}
-                delay={i * 350}
-              />
-            ))}
-            {advancements.length > 0 && <details className="td-advancement-summary">
-              <summary>{zh ? `${advancements.length} 名探员晋升 · 查看新技能` : `${advancements.length} agents advanced · view new skills`}</summary>
-              {advancements.map(item => <article key={item.agentIdx}>
-                <h3>{zh ? AGENT_NAMES[item.agentIdx] : ['NEXUS-01', 'AURORA-09', 'CIPHER-47'][item.agentIdx]} · Lv.{item.fromLevel} → Lv.{item.toLevel}</h3>
-                {item.newSkills.length > 0 ? <ul>{item.newSkills.map(skill => <li key={skill.id}><strong>{zh ? skill.name : skill.nameEn}</strong> · {zh ? skill.desc : skill.descEn}</li>)}</ul>
-                  : <p>{zh ? '属性成长已记入探员档案。' : 'Progress has been recorded in the agent file.'}</p>}
-              </article>)}
-            </details>}
-          </div>
-        )}
-
-        {/* Title banner */}
-        {phase === 'xp' && (
-          <div style={{ textAlign: 'center', marginBottom: 20, animation: 'go-in 0.6s 0.5s cubic-bezier(.22,1,.36,1) both' }}>
-            <div style={{ display: 'inline-block', border: `2px solid ${mainColor}60`, borderRadius: 12, padding: '10px 32px', background: `${mainColor}10`, backdropFilter: 'blur(8px)' }}>
-              <div style={{ color: 'rgba(255,255,255,0.4)', fontSize: '0.52rem', letterSpacing: '0.2em', marginBottom: 4, fontFamily: 'monospace' }}>{zh ? '本局评定称号' : 'CASE TITLE EARNED'}</div>
-              <div style={{ color: mainColor, fontSize: '1.2rem', fontWeight: 900, fontFamily: 'monospace', textShadow: 'none' }}>{scoreTitle}</div>
+            <div className="df-metrics">{metrics.map(([label, value]) => <div className="df-inset" key={label}><small>{label}</small><b>{value}</b></div>)}</div>
+            {!!dimensions.length && <><h2>{zh ? '推理报告复核' : 'Report review'}</h2>
+              <div className="df-metrics">{dimensions.filter(item => reviewLabels[item.dimension]).map(item => <div className="df-inset" key={item.dimension}>
+                {reviewLabels[item.dimension]}<br/><small>{item.used_evidence_ids?.some(id => gameState.unlocked_clues?.includes(id)) ? (zh ? '✓ 证据支持' : '✓ Supported') : (zh ? '待补证' : 'Needs evidence')}</small>
+              </div>)}</div></>}
+            <details className="df-review"><summary>{zh ? '查看完整案件重建' : 'Review case reconstruction'}</summary>
+              <CaseReconstruction gameState={gameState} investigation={investigation} judgeResult={judgeResult} npcs={caseData?.npcs} zones={caseData?.scene?.zones} />
+            </details>
+          </article>
+          <aside className="df-stack">
+            <div className="df-card df-stack">
+              <h2>{zh ? '本案奖励' : 'Case rewards'}</h2>
+              {!settlementCanLeave ? <p>{zh ? '等待云端确认' : 'Awaiting cloud confirmation'}</p> : <>
+                {isPassed && <div className="df-reward"><Icon name="coin" size={25}/>{zh ? '评级金币' : 'Rank gold'}<b>+{CASE_GOLD_REWARD?.[score]}</b></div>}
+                {!!firstReward && <div className="df-reward"><Icon name="gem" size={25}/>{zh ? '首通奖励' : 'First clear'}<b>+{firstReward}</b></div>}
+                <div className="df-reward"><Icon name="trophy" size={25}/>{zh ? '调查经验' : 'Experience'}<b>+{xpGain.total} XP</b></div>
+              </>}
             </div>
-          </div>
-        )}
-
-        <div role="status" style={{
-          marginBottom: 12, textAlign: 'center', fontFamily: 'monospace', fontSize: '.58rem',
-          color: settlementStatus === 'saved' ? '#8aaa91' : settlementStatus === 'error' ? '#c77c78' : '#c19a63',
-        }}>
-          <IconText text={settlementStatus === 'saved'
-            ? (zh ? '✓ 调查档案已同步至 Cloudflare' : '✓ INVESTIGATION SYNCED TO CLOUDFLARE')
-            : settlementStatus === 'error'
-              ? (zh ? '⚠ 云端结算尚未确认；重试会核对同一案件，不会重复发奖。' : '⚠ CLOUD SETTLEMENT UNCONFIRMED. RETRY CHECKS THE SAME RUN WITHOUT DUPLICATE REWARDS.')
-              : (zh ? '⟳ 正在同步调查结算…' : '⟳ SYNCING CASE SETTLEMENT…')} />
-          {settlementStatus === 'error' && <button className="td-ui-button td-button-danger td-button-compact" onClick={() => void syncSettlement()} style={{ marginLeft: 9 }}>{zh ? '重试' : 'RETRY'}</button>}
+            <div className="df-card df-stack">
+              <h2>{zh ? '调查记录' : 'Investigation records'}</h2>
+              {/* XP breakdown */}
+              <details className="df-review"><summary>{zh ? '经验值结算明细' : 'XP breakdown'}</summary>
+                {BONUS_ROWS.map((r, i) => (
+                  <XPSourceRow key={i} label={r.label} val={r.val} color={r.color} icon={r.icon} delay={400 + i * 180} sublabel={r.sublabel} />
+                ))}
+                <div style={{ borderTop: '1px solid rgba(255,255,255,0.08)', marginTop: 10, paddingTop: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span style={{ color: 'rgba(255,255,255,0.7)', fontSize: '0.72rem', fontWeight: 700, fontFamily: 'monospace' }}>{zh ? '本局总计获得' : 'TOTAL EARNED'}</span>
+                  <span style={{ color: '#8aaa91', fontSize: '1.2rem', fontWeight: 900, fontFamily: 'monospace', textShadow: 'none' }}>
+                    {!xpGain ? (zh ? '等待云端确认' : 'AWAITING CLOUD') : phase !== 'summary' ? <Counter target={xpGain.total} suffix=" XP" color="#8aaa91" duration={1200} /> : `+${xpGain.total} XP`}
+                  </span>
+                </div>
+              </details>
+              {phase === 'xp' && settledDetective && (
+                <details className="df-review"><summary>{zh ? '侦探成长' : 'Detective progress'} · Lv.{settledDetective.level}</summary>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr auto', alignItems: 'center', gap: 13 }}>
+                    <div style={{ width: 46, height: 46, borderRadius: '50%', display: 'grid', placeItems: 'center', border: '1px solid rgba(197, 166, 111,.72)', background: 'rgba(197, 166, 111,.1)', color: '#c5a66f', fontWeight: 900, boxShadow: '0 0 18px rgba(197, 166, 111,.2)' }}>{settledDetective.level}</div>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ color: settledDetective.level > oldDetective.level ? '#e1d0ac' : '#a5c8c0', fontSize: 13, fontWeight: 900, letterSpacing: '.1em' }}>
+                        {settledDetective.level > oldDetective.level
+                          ? (zh ? `侦探等级提升 · LV.${settledDetective.level}` : `DETECTIVE LEVEL UP · LV.${settledDetective.level}`)
+                          : (zh ? `侦探成长 · LV.${settledDetective.level}` : `DETECTIVE PROGRESS · LV.${settledDetective.level}`)}
+                      </div>
+                      <div style={{ height: 6, borderRadius: 999, overflow: 'hidden', background: 'rgba(255,255,255,.08)', marginTop: 8 }}>
+                        <div style={{ width: `${settledDetective.level >= DETECTIVE_LEVEL_CAP ? 100 : Math.min(100, settledDetective.xp / XP_PER_LEVEL * 100)}%`, height: '100%', borderRadius: 999, background: 'linear-gradient(90deg,#709f9a,#a5c8c0,#e1d0ac)', boxShadow: '0 0 12px rgba(112, 159, 154,.5)' }} />
+                      </div>
+                      <div style={{ color: 'var(--muted)', fontSize: 13, marginTop: 5 }}>
+                        {settledDetective.level >= DETECTIVE_LEVEL_CAP ? 'MAX' : `${settledDetective.xp}/${XP_PER_LEVEL} XP`}
+                      </div>
+                    </div>
+                    <div style={{ color: '#8aaa91', fontWeight: 900, fontSize: '.75rem', whiteSpace: 'nowrap' }}>+{xpGain.total} XP</div>
+                  </div>
+                  {settledDetective.level > oldDetective.level && <div style={{ marginTop: 10, paddingTop: 9, borderTop: '1px solid rgba(197, 166, 111,.15)', color: 'rgba(244,220,167,.68)', fontSize: 13 }}>{zh ? '新的等级奖励已解锁，可在首页“等级之路”领取。' : 'A new reward is ready on the Level Road at Home.'}</div>}
+                </details>
+              )}
+              {phase === 'xp' && newProg && (
+                <details className="df-review" open={advancements.length > 0}><summary>{zh ? '探员晋升档案' : 'Agent advancement'}</summary>
+                  {AGENT_NAMES.map((name, i) => (
+                    <XPBar
+                      key={i} agentIdx={i} agentName={zh ? name : ['NEXUS-01', 'AURORA-09', 'CIPHER-47'][i]}
+                      agentIcon={AGENT_ICONS[i]} color={AGENT_COLORS[i]}
+                      oldXP={oldProg[i]?.xp || 0} newXP={newProg[i]?.xp || 0}
+                      delay={i * 350}
+                    />
+                  ))}
+                  {advancements.length > 0 && <details className="td-advancement-summary">
+                    <summary>{zh ? `${advancements.length} 名探员晋升 · 查看新技能` : `${advancements.length} agents advanced · view new skills`}</summary>
+                    {advancements.map(item => <article key={item.agentIdx}>
+                      <h3>{zh ? AGENT_NAMES[item.agentIdx] : ['NEXUS-01', 'AURORA-09', 'CIPHER-47'][item.agentIdx]} · Lv.{item.fromLevel} → Lv.{item.toLevel}</h3>
+                      {item.newSkills.length > 0 ? <ul>{item.newSkills.map(skill => <li key={skill.id}><strong>{zh ? skill.name : skill.nameEn}</strong> · {zh ? skill.desc : skill.descEn}</li>)}</ul>
+                        : <p>{zh ? '属性成长已记入探员档案。' : 'Progress has been recorded in the agent file.'}</p>}
+                    </article>)}
+                  </details>}
+                </details>
+              )}
+            </div>
+          </aside>
         </div>
-
-        {/* Buttons */}
-        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', justifyContent: 'center', animation: 'go-in 0.6s 0.6s cubic-bezier(.22,1,.36,1) both' }}>
-          <button className="td-ui-button td-button-primary" onClick={onReturnToLobby} disabled={!settlementCanLeave} style={{ padding: '14px 36px', fontSize: '0.8rem', fontWeight: 900, fontFamily: 'monospace', letterSpacing: '0.08em', borderRadius: 10, cursor: settlementCanLeave ? 'pointer' : 'wait', opacity: settlementCanLeave ? 1 : .45 }}
-            onMouseEnter={e => e.currentTarget.style.transform = 'scale(1.05)'}
-            onMouseLeave={e => e.currentTarget.style.transform = 'scale(1)'}>
-            ↺ {zh ? '重新配置编队' : 'RECONFIGURE SQUAD'}
-          </button>
-          <button className="td-ui-button td-button-ghost" onClick={onReturnToLanding} disabled={!settlementCanLeave} style={{ padding: '14px 36px', fontSize: '0.8rem', fontWeight: 700, fontFamily: 'monospace', letterSpacing: '0.15em', color: 'rgba(255,255,255,0.6)', background: 'transparent', border: '1px solid rgba(255,255,255,0.15)', borderRadius: 12, cursor: settlementCanLeave ? 'pointer' : 'wait', opacity: settlementCanLeave ? 1 : .45, transition: 'all 0.2s' }}
-            onMouseEnter={e => { e.currentTarget.style.borderColor = 'rgba(255,255,255,0.4)'; e.currentTarget.style.color = '#fff'; }}
-            onMouseLeave={e => { e.currentTarget.style.borderColor = 'rgba(255,255,255,0.15)'; e.currentTarget.style.color = 'rgba(255,255,255,0.6)'; }}>
-            ← {zh ? '返回主页' : 'RETURN HOME'}
-          </button>
+        <div className="df-pair df-return">
+          <button className="df-btn" onClick={onReturnToLanding} disabled={!settlementCanLeave}><Icon name="archive" />{zh ? '返回侦探之家' : 'Return home'}</button>
+          <button className="df-btn primary" onClick={onReturnToLobby} disabled={!settlementCanLeave}><Icon name="compass" />{zh ? '重新配置编队' : 'Reconfigure squad'}</button>
         </div>
       </div>
 

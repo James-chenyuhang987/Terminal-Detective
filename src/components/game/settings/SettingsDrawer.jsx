@@ -12,6 +12,7 @@ import StoryModeControl from '@/components/game/theater/StoryModeControl';
 import Icon from '@/components/ui/Icon.jsx';
 import { noirColor } from '@/components/ui/palette.js';
 import { usePresentationMotion } from '@/components/ui/usePresentationMotion.js';
+import { useModalFocusTrap } from '../lobby/useModalFocusTrap';
 
 const TX = {
   zh: {
@@ -96,7 +97,7 @@ export default function SettingsDrawer({ onClose }) {
     ...(settings.panelLight ? {
       bg: 'rgba(230,223,207,.98)', panel: 'rgba(245,240,229,.9)', text: '#182733',
       subText: '#4c5b5b', border: 'rgba(81,99,99,.3)', accent: '#426762',
-    } : {}),
+    } : { bg: '#151311', panel: '#191612', text: '#eee0c9', subText: '#c8b89e', border: '#685739', accent: '#dfbf83' }),
   };
   const { motionEnabled } = usePresentationMotion();
   const tx = TX[lang] || TX.zh;
@@ -104,7 +105,15 @@ export default function SettingsDrawer({ onClose }) {
   const [confirm, setConfirm] = useState(null); // { text, run }
   const [saving, setSaving] = useState(false);
   const fileRef = useRef(null);
-  const closeRef = useRef(null);
+  const [section, setSection] = useState('play');
+  const dialogRef = useRef(null);
+  const confirmRef = useRef(null);
+  const zh = lang === 'zh';
+  const pages = [
+    ['play', 'sliders', zh ? '游戏与画面' : 'Gameplay', zh ? '语言、音效和视觉效果' : 'Language, audio and visuals'],
+    ['data', 'archive', zh ? '数据管理' : 'Data', zh ? '导入、导出与本机偏好' : 'Import, export and reset'],
+    ['account', 'id', zh ? '账户管理' : 'Account', zh ? '登录方式与云端状态' : 'Sign-in and sync'],
+  ];
   const previousFocusRef = useRef(null);
   const toastTimerRef = useRef(null);
   const syncLabel = {
@@ -116,7 +125,7 @@ export default function SettingsDrawer({ onClose }) {
     recovery: tx.syncRecovery,
     error: tx.syncError,
   }[syncStatus] || tx.syncWorking;
-  const syncColor = syncStatus === 'online'
+  const syncColor = settings.panelLight ? skin.accent : syncStatus === 'online'
     ? '#8aaa91'
     : ['syncing', 'pending', 'loading'].includes(syncStatus) ? '#c19a63' : '#c77c78';
 
@@ -124,7 +133,6 @@ export default function SettingsDrawer({ onClose }) {
     previousFocusRef.current = document.activeElement;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    closeRef.current?.focus();
     return () => {
       window.clearTimeout(toastTimerRef.current);
       document.body.style.overflow = previousOverflow;
@@ -142,6 +150,9 @@ export default function SettingsDrawer({ onClose }) {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [confirm, onClose, saving]);
+
+  useModalFocusTrap(!confirm, dialogRef, undefined, previousFocusRef);
+  useModalFocusTrap(!!confirm, confirmRef, undefined, undefined);
 
   const notify = (msg, kind = 'success') => {
     playSfx(settings.sfxEnabled, kind);
@@ -233,158 +244,142 @@ export default function SettingsDrawer({ onClose }) {
 
   return (
     <>
-      <div onClick={closeSafely} style={{
-        position: 'fixed', inset: 0, zIndex: 200,
-        background: 'rgba(0,4,10,0.6)', backdropFilter: 'blur(3px)',
-      }} />
-      <div className="td-settings-drawer" role="dialog" aria-modal="true" aria-label={tx.title} data-td-motion={motionEnabled ? 'active' : 'paused'} style={{
-        position: 'fixed', top: 0, right: 0, bottom: 0, zIndex: 201,
-        width: 'min(400px, 100vw)', display: 'flex', flexDirection: 'column',
-        background: skin.bg,
-        borderLeft: `1px solid ${skin.accent}55`,
-        boxShadow: `-18px 0 50px rgba(0,0,0,0.6), inset 1px 0 0 ${skin.accent}30`,
-        backdropFilter: 'blur(16px)',
-        fontFamily: 'monospace',
-        animation: motionEnabled ? 'settings-in 0.28s cubic-bezier(.22,1,.36,1)' : 'none',
-      }}>
-        {/* Header */}
-        <div style={{
-          display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0,
-          padding: 'calc(76px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right)) 14px 16px', borderBottom: `1px solid ${skin.border}`,
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-            <Icon name="settings" size={18} style={{ color: skin.accent }} />
-            <span style={{
-              fontSize: '0.82rem', fontWeight: 900, letterSpacing: '0.2em',
-              color: skin.accent,
-            }}>{tx.title}</span>
+      <div ref={dialogRef} className={'td-settings-drawer td-folio' + (settings.panelLight ? ' light' : '')}
+        role="dialog" aria-modal="true" aria-label={tx.title} data-td-motion={motionEnabled ? 'active' : 'paused'}
+        style={{ animation: motionEnabled ? 'td-fade-in .2s ease' : 'none' }}>
+        <div className="df-wrap">
+          <div className="df-top" style={{ justifyContent: 'space-between', flexShrink: 0, minHeight: 'calc(76px + env(safe-area-inset-top, 0px))' }}>
+            <button className="df-back" onClick={closeSafely} disabled={saving}>← {tx.close}</button>
+            <span className="df-tag"><Icon name="check" />{zh ? '设置自动保存' : 'Preferences autosave'}</span>
           </div>
-          <button ref={closeRef} onClick={closeSafely} disabled={saving} style={{
-            background: 'transparent', border: `1px solid ${skin.border}`, borderRadius: 7,
-            color: skin.subText, cursor: 'pointer', padding: '4px 9px', fontSize: '0.58rem',
-            fontFamily: 'monospace',
-          }}><Icon name="close" size={15} /> {tx.close}</button>
-        </div>
-
-        {/* Body */}
-        <div aria-busy={saving} style={{ flex: 1, overflowY: 'auto', padding: '4px max(16px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) 16px', pointerEvents: saving ? 'none' : 'auto', opacity: saving ? .68 : 1 }}>
-          <SectionTitle skin={skin}>{tx.general}</SectionTitle>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <StoryModeControl value={settings.storyMode}
-              light={settings.panelLight} disabled={saving} />
-            <SegmentRow skin={skin} label={tx.language} desc={tx.languageDesc}
-              value={lang}
-              options={[{ value: 'zh', label: '中文' }, { value: 'en', label: 'ENGLISH' }]}
-              onChange={(v) => { setLang(v); playSfx(settings.sfxEnabled, 'click'); }} />
-            <ToggleRow skin={skin} label={tx.panelLight} desc={tx.panelLightDesc}
-              value={settings.panelLight} onChange={(v) => change('panelLight', v)} />
-            <ToggleRow skin={skin} label={tx.tutorial} desc={tx.tutorialDesc}
-              value={settings.investigationTutorialEnabled}
-              onChange={(v) => change('investigationTutorialEnabled', v)} />
-          </div>
-
-          <SectionTitle skin={skin}>{tx.av}</SectionTitle>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <ToggleRow skin={skin} label={tx.sfx} desc={tx.sfxDesc}
-              value={settings.sfxEnabled}
-              onChange={(v) => { setSetting('sfxEnabled', v); playSfx(v, 'click'); }} />
-            <ToggleRow skin={skin} label={tx.reduceMotion} desc={tx.reduceMotionDesc}
-              value={settings.reduceMotion} onChange={(v) => change('reduceMotion', v)} />
-            <ToggleRow skin={skin} label={tx.scanlines} desc={tx.scanlinesDesc}
-              value={settings.scanlines} onChange={(v) => change('scanlines', v)} />
-            <SegmentRow skin={skin} label={tx.glitch} desc={tx.glitchDesc}
-              value={settings.glitchLevel}
-              options={[{ value: 'off', label: tx.off }, { value: 'low', label: tx.low }, { value: 'high', label: tx.high }]}
-              onChange={(v) => change('glitchLevel', v)} />
-            <ToggleRow skin={skin} label={tx.particles} desc={tx.particlesDesc}
-              value={settings.particles} onChange={(v) => change('particles', v)} />
-            <ToggleRow skin={skin} label={tx.cinematics} desc={tx.cinematicsDesc}
-              value={settings.cinematicsEnabled} onChange={(v) => change('cinematicsEnabled', v)} />
-            <SegmentRow skin={skin} label={tx.cinematicQuality} desc={tx.cinematicQualityDesc}
-              value={settings.cinematicQuality}
-              options={[{ value: 'auto', label: tx.auto }, { value: 'low', label: tx.low }, { value: 'high', label: tx.high }]}
-              onChange={(v) => change('cinematicQuality', v)} />
-          </div>
-
-          <SectionTitle skin={skin}>{tx.data}</SectionTitle>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <ActionRow skin={skin} label={tx.exportL} desc={tx.exportDesc} btnLabel={tx.exportBtn} onClick={handleExport} />
-            <ActionRow skin={skin} label={tx.importL} desc={tx.importDesc} btnLabel={tx.importBtn}
-              onClick={() => fileRef.current?.click()} />
-            <input ref={fileRef} type="file" accept="application/json" style={{ display: 'none' }}
-              onChange={e => { handleImport(e.target.files?.[0]); e.target.value = ''; }} />
-            <ActionRow skin={skin} label={tx.resetSet} desc={tx.resetSetDesc} btnLabel={tx.resetSetBtn}
-              onClick={() => setConfirm({
-                text: tx.confirmReset,
-                run: () => { resetSettings(); notify(tx.okReset, 'success'); },
-              })} />
-            <ActionRow skin={skin} danger label={tx.clearL} desc={tx.clearDesc} btnLabel={tx.clearBtn}
-              onClick={() => setConfirm({
-                text: tx.confirmClear,
-                run: () => {
-                  SAVE_KEYS.forEach(k => localStorage.removeItem(k));
-                  resetSettings();
-                  notify(tx.okClear, 'success');
-                },
-              })} />
-            <div style={{ padding: '10px 12px', borderRadius: 9, border: '1px solid rgba(199, 124, 120,.28)', background: 'rgba(199, 124, 120,.05)' }}>
-              <div style={{ color: skin.text, fontWeight: 700, fontSize: '.7rem' }}>{tx.cloudReset}</div>
-              <div style={{ color: skin.subText, fontSize: '.55rem', lineHeight: 1.5, marginTop: 4 }}>{tx.cloudResetDesc}</div>
-            </div>
-            <div style={{
-              padding: '10px 12px', borderRadius: 9,
-              border: `1px solid ${skin.border}`, background: skin.panel,
-            }}>
-              <div style={{ fontSize: '0.7rem', color: skin.text, fontWeight: 700 }}>{tx.version}</div>
-              <div style={{ fontSize: '0.55rem', color: skin.subText, marginTop: 4 }}>{APP_VERSION}</div>
-            </div>
-          </div>
-
-          <SectionTitle skin={skin}>{tx.account}</SectionTitle>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <div style={{ padding: '10px 12px', borderRadius: 9, border: `1px solid ${skin.border}`, background: skin.panel }}>
-              <div style={{ fontSize: '0.7rem', color: skin.text, fontWeight: 700 }}>{tx.identity}</div>
-              <div style={{ fontSize: '0.55rem', color: skin.subText, marginTop: 4 }}>{user?.email || user?.full_name || account?.full_name || '—'}</div>
-            </div>
-            <div style={{ padding: '10px 12px', borderRadius: 9, border: `1px solid ${skin.border}`, background: skin.panel }}>
-              <div style={{ fontSize: '0.7rem', color: skin.text, fontWeight: 700 }}>{tx.providers}</div>
-              <div style={{ display: 'grid', gap: 8, marginTop: 9 }}>
-                {GAME_PROVIDERS.map(id => {
-                  const name = id === 'google.com' ? 'Google' : 'GitHub';
-                  const linked = providers.includes(id);
-                  const active = user?.sign_in_provider === id;
-                  const label = (linked ? tx.unlink : tx.link) + ' ' + name;
-                  return (
-                    <div key={id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                      <span style={{ color: skin.subText, fontSize: '.7rem' }}>
-                        {name} · {active ? tx.current : linked ? tx.linked : tx.notLinked}
-                      </span>
-                      {!active && (!linked || providers.length > 1) && (
-                        <button type="button" disabled={saving}
-                          onClick={() => linked
-                            ? setConfirm({ text: tx.unlinkConfirm, run: () => runAccountAction(() => updateProvider(id, false)) })
-                            : void runAccountAction(() => updateProvider(id, true))}
-                          style={{ padding: '8px 10px', borderRadius: 7, cursor: 'pointer', border: '1px solid ' + skin.border, background: 'transparent', color: skin.accent, fontSize: '.65rem' }}>
-                          {label}
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
+          <header className="df-title"><span>PREFERENCES</span><h1>{tx.title}</h1>{zh ? '调整游戏体验与账户偏好' : 'Adjust gameplay and account preferences'}</header>
+          <div className="df-preferences" aria-busy={saving} {...(saving ? { inert: '' } : {})}>
+            <nav className="df-card">
+              {pages.map(([id, icon, title, hint]) => <button key={id} className="df-btn" aria-pressed={section === id} onClick={() => setSection(id)}>
+                <Icon name={icon} size={22} /><span>{title}<small>{hint}</small></span>
+              </button>)}
+              <small>{APP_VERSION}</small>
+            </nav>
+            <div className="df-card df-stack">
+              <h2>{pages.find(([id]) => id === section)[2]}</h2>
+              {section === 'play' && <div className="df-settings-grid">
+                <section className="df-inset">
+                  <SectionTitle>{tx.general}</SectionTitle>
+                  <StoryModeControl value={settings.storyMode}
+                    light={settings.panelLight} disabled={saving} />
+                  <SegmentRow label={tx.language} desc={tx.languageDesc}
+                    value={lang}
+                    options={[{ value: 'zh', label: '中文' }, { value: 'en', label: 'ENGLISH' }]}
+                    onChange={(v) => { setLang(v); playSfx(settings.sfxEnabled, 'click'); }} />
+                  <ToggleRow label={tx.panelLight} desc={tx.panelLightDesc}
+                    value={settings.panelLight} onChange={(v) => change('panelLight', v)} />
+                  <ToggleRow label={tx.tutorial} desc={tx.tutorialDesc}
+                    value={settings.investigationTutorialEnabled}
+                    onChange={(v) => change('investigationTutorialEnabled', v)} />
+                </section>
+                <section className="df-inset">
+                  <SectionTitle>{tx.av}</SectionTitle>
+                  <ToggleRow label={tx.sfx} desc={tx.sfxDesc}
+                    value={settings.sfxEnabled}
+                    onChange={(v) => { setSetting('sfxEnabled', v); playSfx(v, 'click'); }} />
+                  <ToggleRow label={tx.reduceMotion} desc={tx.reduceMotionDesc}
+                    value={settings.reduceMotion} onChange={(v) => change('reduceMotion', v)} />
+                  <ToggleRow label={tx.scanlines} desc={tx.scanlinesDesc}
+                    value={settings.scanlines} onChange={(v) => change('scanlines', v)} />
+                  <SegmentRow label={tx.glitch} desc={tx.glitchDesc}
+                    value={settings.glitchLevel}
+                    options={[{ value: 'off', label: tx.off }, { value: 'low', label: tx.low }, { value: 'high', label: tx.high }]}
+                    onChange={(v) => change('glitchLevel', v)} />
+                  <ToggleRow label={tx.particles} desc={tx.particlesDesc}
+                    value={settings.particles} onChange={(v) => change('particles', v)} />
+                </section>
+                <section className="df-inset df-visuals">
+                  <SectionTitle>{zh ? '现场画面' : 'Scene presentation'}</SectionTitle>
+                  <ToggleRow label={tx.cinematics} desc={tx.cinematicsDesc}
+                    value={settings.cinematicsEnabled} onChange={(v) => change('cinematicsEnabled', v)} />
+                  <SegmentRow label={tx.cinematicQuality} desc={tx.cinematicQualityDesc}
+                    value={settings.cinematicQuality}
+                    options={[{ value: 'auto', label: tx.auto }, { value: 'low', label: tx.low }, { value: 'high', label: tx.high }]}
+                    onChange={(v) => change('cinematicQuality', v)} />
+                </section>
+              </div>}
+              {section === 'data' && <section className="df-stack">
+                <ActionRow label={tx.exportL} desc={tx.exportDesc} btnLabel={tx.exportBtn} onClick={handleExport} />
+                <ActionRow label={tx.importL} desc={tx.importDesc} btnLabel={tx.importBtn}
+                  onClick={() => fileRef.current?.click()} />
+                <input ref={fileRef} type="file" accept="application/json" style={{ display: 'none' }}
+                  onChange={e => { handleImport(e.target.files?.[0]); e.target.value = ''; }} />
+                <ActionRow danger label={tx.clearL} desc={tx.clearDesc} btnLabel={tx.clearBtn}
+                  onClick={() => setConfirm({
+                    text: tx.confirmClear,
+                    run: () => {
+                      SAVE_KEYS.forEach(k => localStorage.removeItem(k));
+                      resetSettings();
+                      notify(tx.okClear, 'success');
+                    },
+                  })} />
+                <div style={{ padding: '10px 12px', borderRadius: 9, border: '1px solid rgba(199, 124, 120,.28)', background: 'rgba(199, 124, 120,.05)' }}>
+                  <div style={{ color: skin.text, fontWeight: 700, fontSize: 14 }}>{tx.cloudReset}</div>
+                  <div style={{ color: skin.subText, fontSize: 13, lineHeight: 1.5, marginTop: 4 }}>{tx.cloudResetDesc}</div>
+                </div>
+                <div style={{
+                  padding: '10px 12px', borderRadius: 9,
+                  border: `1px solid ${skin.border}`, background: skin.panel,
+                }}>
+                  <div style={{ fontSize: 14, color: skin.text, fontWeight: 700 }}>{tx.version}</div>
+                  <div style={{ fontSize: 13, color: skin.subText, marginTop: 4 }}>{APP_VERSION}</div>
+                </div>
+              </section>}
+              {section === 'account' && <section className="df-stack">
+                <div style={{ padding: '10px 12px', borderRadius: 9, border: `1px solid ${skin.border}`, background: skin.panel }}>
+                  <div style={{ fontSize: 14, color: skin.text, fontWeight: 700 }}>{tx.identity}</div>
+                  <div style={{ fontSize: 13, color: skin.subText, marginTop: 4 }}>{user?.email || user?.full_name || account?.full_name || '—'}</div>
+                </div>
+                <div style={{ padding: '10px 12px', borderRadius: 9, border: `1px solid ${skin.border}`, background: skin.panel }}>
+                  <div style={{ fontSize: 14, color: skin.text, fontWeight: 700 }}>{tx.providers}</div>
+                  <div style={{ display: 'grid', gap: 8, marginTop: 9 }}>
+                    {GAME_PROVIDERS.map(id => {
+                      const name = id === 'google.com' ? 'Google' : 'GitHub';
+                      const linked = providers.includes(id);
+                      const active = user?.sign_in_provider === id;
+                      const label = (linked ? tx.unlink : tx.link) + ' ' + name;
+                      return (
+                        <div key={id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                          <span style={{ color: skin.subText, fontSize: 14 }}>
+                            {name} · {active ? tx.current : linked ? tx.linked : tx.notLinked}
+                          </span>
+                          {!active && (!linked || providers.length > 1) && (
+                            <button type="button" disabled={saving}
+                              onClick={() => linked
+                                ? setConfirm({ text: tx.unlinkConfirm, run: () => runAccountAction(() => updateProvider(id, false)) })
+                                : void runAccountAction(() => updateProvider(id, true))}
+                              style={{ padding: '8px 10px', borderRadius: 7, cursor: 'pointer', border: '1px solid ' + skin.border, background: 'transparent', color: skin.accent, fontSize: 13 }}>
+                              {label}
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+                <div style={{ padding: '10px 12px', borderRadius: 9, border: `1px solid ${skin.border}`, background: skin.panel }}>
+                  <div style={{ fontSize: 14, color: skin.text, fontWeight: 700 }}>{tx.sync}</div>
+                  <div style={{ fontSize: 13, color: syncColor, marginTop: 4 }}><Icon name="signal" size={14} /> {syncLabel}</div>
+                </div>
+                <ActionRow danger label={tx.logout} desc={tx.logoutDesc} btnLabel={tx.logoutBtn} onClick={() => void runAccountAction(logout)} />
+              </section>}
+              <div className="df-line">
+                <button className="df-btn" title={tx.resetSetDesc} onClick={() => setConfirm({ text: tx.confirmReset, run: () => { resetSettings(); notify(tx.okReset, 'success'); } })}>{tx.resetSetBtn}</button>
+                <button className="df-btn primary" onClick={closeSafely}><Icon name="check" /> {tx.close}</button>
               </div>
             </div>
-            <div style={{ padding: '10px 12px', borderRadius: 9, border: `1px solid ${skin.border}`, background: skin.panel }}>
-              <div style={{ fontSize: '0.7rem', color: skin.text, fontWeight: 700 }}>{tx.sync}</div>
-              <div style={{ fontSize: '0.55rem', color: syncColor, marginTop: 4 }}><Icon name="signal" size={14} /> {syncLabel}</div>
-            </div>
-            <ActionRow skin={skin} danger label={tx.logout} desc={tx.logoutDesc} btnLabel={tx.logoutBtn} onClick={() => void runAccountAction(logout)} />
           </div>
         </div>
       </div>
 
       {/* 二次确认 */}
       {confirm && (
-        <div style={{
+        <div ref={confirmRef} role="alertdialog" aria-modal="true" aria-label={confirm.text} style={{
           position: 'fixed', inset: 0, zIndex: 210, display: 'grid', placeItems: 'center',
           background: 'rgba(0,3,8,0.72)', backdropFilter: 'blur(4px)',
         }}>
@@ -393,17 +388,17 @@ export default function SettingsDrawer({ onClose }) {
             background: skin.bg, border: `1px solid ${skin.accent}66`, fontFamily: 'monospace',
             boxShadow: '0 20px 60px rgba(0,0,0,0.6)',
           }}>
-            <div style={{ fontSize: '0.7rem', color: skin.text, lineHeight: 1.7 }}>{confirm.text}</div>
+            <div style={{ fontSize: 14, color: skin.text, lineHeight: 1.7 }}>{confirm.text}</div>
             <div style={{ display: 'flex', gap: 9, marginTop: 16 }}>
               <button onClick={() => void runConfirmed()} disabled={saving} style={{
                 flex: 1, padding: 9, borderRadius: 8, cursor: 'pointer',
                 border: '1px solid #c77c78', background: 'rgba(199, 124, 120,0.16)', color: '#c77c78',
-                fontFamily: 'monospace', fontSize: '0.62rem', letterSpacing: '0.12em',
+                fontFamily: 'monospace', fontSize: 14, letterSpacing: '0.12em',
               }}>{tx.yes}</button>
               <button onClick={() => setConfirm(null)} disabled={saving} style={{
                 flex: 1, padding: 9, borderRadius: 8, cursor: 'pointer',
                 border: `1px solid ${skin.border}`, background: 'transparent', color: skin.subText,
-                fontFamily: 'monospace', fontSize: '0.62rem', letterSpacing: '0.12em',
+                fontFamily: 'monospace', fontSize: 14, letterSpacing: '0.12em',
               }}>{tx.no}</button>
             </div>
           </div>
@@ -412,7 +407,6 @@ export default function SettingsDrawer({ onClose }) {
 
       <StatusToast toast={toast} successEyebrow={tx.successStatus} errorEyebrow={tx.errorStatus} />
 
-      <style>{`@keyframes settings-in{from{transform:translateX(102%);opacity:0.4}to{transform:translateX(0);opacity:1}}`}</style>
     </>
   );
 }

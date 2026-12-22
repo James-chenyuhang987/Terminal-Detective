@@ -170,3 +170,35 @@ test('skill previews distinguish current benefits from frozen legacy and unmarke
     }
   }
 });
+
+test('training cards preview without writing and share the skill chain and read-only guard', () => {
+  for (const lang of ['zh', 'en']) {
+    const h = harness(lang);
+    const changes = [];
+    const props = { agentIdx: 0, archive: true, progression: progressionAt(4),
+      loadout: [], onChange: next => changes.push(next) };
+    const cards = () => descendants(h.render(props), node => node.props.className === 'df-skill');
+    const action = () => descendants(h.render(props), node => node.props.className === 'df-btn primary')[0];
+    cards()[1].props.onClick();
+    assert.equal(action().props.disabled, true, 'missing prerequisite');
+    assert.equal(changes.length, 0);
+    cards()[0].props.onClick();
+    action().props.onClick();
+    assert.deepEqual(changes[0][0].skill_ids, ['s0_1']);
+    props.loadout = changes[0];
+    assert.equal(cards()[0].props['aria-pressed'], true, 'selection stays on the skill after sync');
+    cards()[1].props.onClick();
+    assert.equal(action().props.disabled, false);
+    props.disabled = true;
+    assert.equal(action().props.disabled, true);
+    action().props.onClick();
+    assert.equal(changes.length, 1);
+    props.disabled = false;
+    action().props.onClick();
+    props.loadout = changes[1];
+    assert.deepEqual(props.loadout[0].skill_ids, ['s0_1', 's0_2']);
+    cards()[0].props.onClick();
+    action().props.onClick();
+    assert.deepEqual(changes[2][0].skill_ids, []);
+  }
+});

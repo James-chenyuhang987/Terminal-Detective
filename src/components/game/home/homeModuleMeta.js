@@ -15,7 +15,7 @@ const MODULE_META = {
     events: ['活动中心', '每周轮换的单人挑战'],
     tutorial: ['新手任务', '完成基础调查流程并领取奖励'],
     goals: ['七日目标', '按旅程天数逐步解锁'],
-    agent_market: ['探员市场', '使用游戏内钻石签约高阶支援探员'],
+    agent_market: ['探员市场', '签约支援与核心探员，扩充调查队伍'],
     agents: ['探员名册', '三名核心探员与已签约的支援成员'],
     settings: ['设置中心', '游戏、画面、语言与账户设置'],
   },
@@ -35,7 +35,7 @@ const MODULE_META = {
     events: ['EVENT CENTER', 'A rotating weekly solo challenge'],
     tutorial: ['ROOKIE TASKS', 'Learn the core loop and claim rewards'],
     goals: ['SEVEN-DAY GOALS', 'Unlock objectives as the journey advances'],
-    agent_market: ['AGENT MARKET', 'Recruit advanced support agents with earned diamonds'],
+    agent_market: ['AGENT MARKET', 'Recruit support and core agents with earned diamonds'],
     agents: ['AGENT ROSTER', 'Your three core agents and recruited support members'],
     settings: ['SETTINGS', 'Game, visuals, language and account'],
   },
@@ -51,7 +51,10 @@ const MODULE_ICONS = {
 export function getHomeModuleMeta(moduleKey, lang = 'zh') {
   const catalog = MODULE_META[lang] || MODULE_META.zh;
   const [title, subtitle] = catalog[moduleKey] || catalog.warehouse;
+  const folio = { agent_market: 'AGENT RECRUITMENT', warehouse: 'EQUIPMENT ARCHIVE', achievements: 'HONORS ARCHIVE' }[moduleKey];
   return {
+    folio,
+    showResources: moduleKey === 'warehouse',
     title,
     subtitle,
     icon: MODULE_ICONS[moduleKey] || MODULE_ICONS.warehouse,

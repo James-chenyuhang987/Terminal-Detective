@@ -1,3 +1,4 @@
+import TacticalArchive from './lobby/TacticalArchive';
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useLang } from '@/lib/lang.jsx';
 import { useSettings } from '@/lib/settings.jsx';
@@ -1317,8 +1318,27 @@ export default function HolographicLobby({ profile, readOnly = false, previewAct
     }
   };
 
+  const [advanced, setAdvanced] = useState(false);
+  const preparation = <LobbyPreparationPanel profile={profile} agents={agents} agentDefs={agentDefs} specs={specs}
+    primaryAgentIdx={primaryAgentIdx} commandPlan={commandPlan} activeSupport={activeSupport}
+    selectedPresetId={selectedPresetId} onPreviewPreset={setSelectedPresetId}
+    onApplyPreset={preset => {
+      if (readOnly || deploymentLocked) return;
+      if (applyPreset(preset)) showNotice(lang === 'zh' ? '✓ 预设已应用，可撤回或继续分点；部署时保存' : '✓ PRESET APPLIED. UNDO OR REFINE IT; DEPLOYMENT SAVES IT.', 2600);
+    }}
+    canUndoPreset={canUndoPreset} onUndoPreset={() => {
+      if (readOnly || deploymentLocked) return;
+      if (undoPreset()) showNotice(lang === 'zh' ? '✓ 已撤回上次预设' : '✓ LAST PRESET UNDONE');
+    }}
+    onAdjustAgent={slot => { if (!deploymentLocked) { setSelectedIdx(slot); setAgentTab('attrs'); setMobileTab('agent'); setAdvanced(true); } }}
+    onPrimaryAgent={slot => {
+      if (readOnly || deploymentLocked) return;
+      setPrimaryAgentIdx(slot);
+      showNotice(lang === 'zh' ? `✓ ${agentDefs[slot].id} 已设为主探员` : `✓ ${agentDefs[slot].id} IS NOW PRIMARY`);
+    }} disabled={readOnly || deploymentLocked} />;
+
   return (
-    <div className={`td-lobby td-lobby-light-${lighting.phase}`} style={/** @type {React.CSSProperties & Record<string, string | number>} */ ({
+    <div className={advanced ? `td-lobby td-lobby-light-${lighting.phase}` : 'df-lobby'} style={!advanced ? undefined : /** @type {React.CSSProperties & Record<string, string | number>} */ ({
       height: '100dvh', display: 'flex', flexDirection: 'column',
       background: 'radial-gradient(ellipse at 30% 15%, #050e22 0%, #020810 55%, #010408 100%)',
       fontFamily: "'Courier New', monospace", color: 'white',
@@ -1328,6 +1348,7 @@ export default function HolographicLobby({ profile, readOnly = false, previewAct
       '--td-lobby-day-glow': lighting.dayGlow,
       '--td-lobby-night-veil': lighting.nightVeil,
     })}>
+      {advanced && <>
       <LobbyAtmosphere />
       <div className="td-lobby-time-light" aria-hidden="true" />
       {/* Scanlines */}
@@ -1348,7 +1369,9 @@ export default function HolographicLobby({ profile, readOnly = false, previewAct
         <div key={i} style={{ position: 'absolute', width: 36, height: 36, pointerEvents: 'none', zIndex: 10, ...s }}/>
       ))}
 
-      <StatusBar profile={profile} readOnly={readOnly} lighting={lighting} onBack={onBack} backLabel={backLabel} onOpenSettings={() => setShowSettings(true)} />
+      <StatusBar profile={profile} readOnly={readOnly} lighting={lighting} onBack={() => setAdvanced(false)}
+        backLabel={lang === 'zh' ? '返回战术编组' : 'Back to squad'} onOpenSettings={() => setShowSettings(true)} />
+      </>}
 
       {previewActiveRun && <div role="status" className="td-lobby-preview-banner" style={{
         position: 'relative', zIndex: 16, display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -1372,6 +1395,17 @@ export default function HolographicLobby({ profile, readOnly = false, previewAct
         onDone={() => setUnlockQueue(q => q.slice(1))}
       />
 
+      {!advanced ? <TacticalArchive
+        profile={profile} readOnly={readOnly} locked={deploymentLocked} onBack={onBack} backLabel={backLabel}
+        onSettings={() => setShowSettings(true)} onAdvanced={() => setAdvanced(true)} targetCase={targetCase} caseTitle={caseTitle}
+        agents={agents} agentDefs={agentDefs} primaryAgentIdx={primaryAgentIdx} onPrimary={setPrimaryAgentIdx}
+        selectedIdx={selectedIdx} onSelect={setSelectedIdx} specs={specs} onChangeSpec={spec => !readOnly && !deploymentLocked && updateSpec(spec)}
+        skillLoadout={skillLoadout} onSkills={saveSkillLoadout} investigationVersion={investigationVersion} skillsRevision={skillsRevision}
+        syncing={skillSyncPending} lore={getDisplayLore(agentDefs[selectedIdx], selectedIdx, lang)}
+        onReplace={setCoreMarketSlot} activeSupport={activeSupport} commandPlan={commandPlan} onPlan={setCommandPlan}
+        preparation={preparation} onDeploy={() => void prepareDeploy().catch(() => { /* prepareDeploy shows the failure */ })} onRehearsal={() => setShowRehearsal(true)}
+        onGuide={() => setShowTutorial(true)} toolsRef={toolsRef} matchForecast={matchForecast}
+      /> : <>
       {/* Title */}
       <div className="td-lobby-title" style={{
         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
@@ -1446,23 +1480,7 @@ export default function HolographicLobby({ profile, readOnly = false, previewAct
           locked={deploymentLocked}
           view={briefingView}
           onViewChange={setBriefingView}
-          preparation={<LobbyPreparationPanel profile={profile} agents={agents} agentDefs={agentDefs} specs={specs}
-            primaryAgentIdx={primaryAgentIdx} commandPlan={commandPlan} activeSupport={activeSupport}
-            selectedPresetId={selectedPresetId} onPreviewPreset={setSelectedPresetId}
-            onApplyPreset={preset => {
-              if (readOnly || deploymentLocked) return;
-              if (applyPreset(preset)) showNotice(lang === 'zh' ? '✓ 预设已应用，可撤回或继续分点；部署时保存' : '✓ PRESET APPLIED. UNDO OR REFINE IT; DEPLOYMENT SAVES IT.', 2600);
-            }}
-            canUndoPreset={canUndoPreset} onUndoPreset={() => {
-              if (readOnly || deploymentLocked) return;
-              if (undoPreset()) showNotice(lang === 'zh' ? '✓ 已撤回上次预设' : '✓ LAST PRESET UNDONE');
-            }}
-            onAdjustAgent={slot => { if (!deploymentLocked) { setSelectedIdx(slot); setAgentTab('attrs'); setMobileTab('agent'); } }}
-            onPrimaryAgent={slot => {
-              if (readOnly || deploymentLocked) return;
-              setPrimaryAgentIdx(slot);
-              showNotice(lang === 'zh' ? `✓ ${agentDefs[slot].id} 已设为主探员` : `✓ ${agentDefs[slot].id} IS NOW PRIMARY`);
-            }} disabled={readOnly || deploymentLocked} />}
+          preparation={preparation}
         />
         <AttributePanel
           agent={agents[selectedIdx]}
@@ -1501,8 +1519,10 @@ export default function HolographicLobby({ profile, readOnly = false, previewAct
         targetCase={targetCase}
       />
 
+      </>}
+
       {/* 探员档案悬浮预览 */}
-      {hover && (
+      {advanced && hover && (
         <AgentLoreTooltip
           lore={getDisplayLore(agentDefs[hover.idx], hover.idx, lang)}
           color={agentDefs[hover.idx].color}
@@ -1567,7 +1587,7 @@ export default function HolographicLobby({ profile, readOnly = false, previewAct
         />
       )}
 
-      <DeployControls
+      {advanced && <DeployControls
         toolsRef={toolsRef}
         onComparePresets={() => { setBriefingView('prepare'); setMobileTab('briefing'); setSelectedPresetId('brute_force'); }}
         onDeploy={prepareDeploy}
@@ -1596,7 +1616,7 @@ export default function HolographicLobby({ profile, readOnly = false, previewAct
         onTutorial={() => !deploymentLocked && setShowTutorial(true)}
         disabled={readOnly}
         locked={deploymentLocked}
-      />
+      />}
     </div>
   );
 }

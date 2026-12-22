@@ -408,3 +408,36 @@ test('stale draft ids cannot submit an unknown clue even through a retained call
   verify.props.onClick();
   assert.equal(calls.length, 0);
 });
+
+test('search, comparison and swapping only change the draft until verification', () => {
+  for (language of ['zh', 'en']) {
+    const { props, calls } = propsFor();
+    const mounted = instance(props);
+    const search = value => descendants(mounted.render(), node => node.props.type === 'search')[0]
+      .props.onChange({ target: { value } });
+    const pick = () => descendants(mounted.render(), node => node.props.className === 'df-pick')[0].props.onClick();
+    const visibleIds = () => descendants(mounted.render(), node => node.props['data-clue-id']).map(row => row.props['data-clue-id']);
+    search(props.sources.first);
+    assert.deepEqual(visibleIds(), ['first']);
+    pick();
+    search(props.clues[1].description);
+    assert.deepEqual(visibleIds(), ['second']);
+    pick();
+    search('UNREVEALED');
+    assert.deepEqual(visibleIds(), []);
+    assert.equal(props.draft.firstClue, 'first');
+    assert.equal(props.draft.secondClue, 'second');
+    search('');
+    const zh = language === 'zh';
+    button(mounted.render(), zh ? '已选' : 'Selected').props.onClick();
+    assert.deepEqual(visibleIds(), ['first', 'second']);
+    button(mounted.render(), zh ? '先于' : 'Precedes').props.onClick();
+    button(mounted.render(), '⇄').props.onClick();
+    assert.deepEqual(calls, []);
+    button(mounted.render(), zh ? '核验关系' : 'Verify relation').props.onClick();
+    assert.deepEqual(calls, [['second', 'first', 'precedes']]);
+    button(mounted.render(), zh ? '清除选择' : 'Clear selection').props.onClick();
+    assert.deepEqual(visibleIds(), []);
+    assert.equal(button(mounted.render(), zh ? '核验关系' : 'Verify relation').props.disabled, true);
+  }
+});
