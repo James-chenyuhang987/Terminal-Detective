@@ -4,7 +4,9 @@ Solve eight cyberpunk mysteries in a 3D browser game available in English and Si
 
 **[Play on tdcase.pages.dev](https://tdcase.pages.dev/)** · [Preview without signing in](https://tdcase.pages.dev/?preview=landing) · [Original site](https://terminal-detective-codex.terminal-detective.workers.dev/) · [GitHub Pages mirror](https://james-chenyuhang987.github.io/Terminal-Detective/)
 
-![Terminal Detective home screen. A detective reaches for a sealed letter under a green lamp as rain runs down the office window.](docs/images/terminal-detective-home.jpg)
+https://github.com/user-attachments/assets/619d1e15-b104-4a1f-bf7b-20572877c187
+
+[Original trailer](art/promo/terminal-detective-preview.mp4) · 9.8 seconds · 1080p MP4 · 13.6 MB
 
 ## Rain on the 47th Floor
 
@@ -13,6 +15,13 @@ Solve eight cyberpunk mysteries in a 3D browser game available in English and Si
 In 2157, Victor Zhao is found dead in his data center on the 47th floor. Three visitors entered his suite in the hour before his death. A letter from the Royal Detective Bureau asks you to reconstruct that hour.
 
 Open the letter on the desk, browse the scene photos or study the map on the evidence board. The **preview** includes the opening sequence and a read-only library of sample saves. Select **EN** in the lower-right corner to switch to English.
+
+<details>
+<summary>View the opening screen</summary>
+
+![Terminal Detective home screen. A detective reaches for a sealed letter under a green lamp as rain runs down the office window.](docs/images/terminal-detective-home.jpg)
+
+</details>
 
 Sign in with **Google** or **GitHub** to take a case and save your progress. All three sites share the same cloud saves. Sign in with the same account on the new site. Unsubmitted drafts and pending requests stay in the original browser and site. Confirm any pending action there before switching.
 
