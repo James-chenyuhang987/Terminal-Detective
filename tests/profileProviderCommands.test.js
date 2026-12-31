@@ -172,7 +172,7 @@ test('lost response remains pending; same intent reuses original operation/revis
   app.unmount();
 });
 
-test('a paid briefing survives background confirmation without charging twice, even for same-case saves', async () => {
+test('a paid briefing survives background confirmation without charging twice, even for same-case saves', async t => {
   const DB = authorityDB({ energy: 120 });
   const starts = [];
   const app = harness(async (action, args) => {
@@ -192,8 +192,10 @@ test('a paid briefing survives background confirmation without charging twice, e
   await assert.rejects(app.value.command('start_case', intent, briefing), { code: 'PROFILE_COMMAND_PENDING' });
   assert.equal(DB.count('player_runs'), 1);
   app.poll();
-  await app.flush();
-  assert.equal(app.value.pendingCount, 0);
+  // The real authority computes the receipt asynchronously. Wait for its
+  // confirmation instead of assuming it finishes within a fixed tick count.
+  await t.waitFor(() => assert.equal(app.value.pendingCount, 0), { timeout: 5000 });
+  assert.equal(starts.length, 2);
   assert.equal(app.value.profile.energy, 110);
   const savedId = app.value.activeRun.id;
   const retry = await app.value.command('start_case', intent, briefing);
