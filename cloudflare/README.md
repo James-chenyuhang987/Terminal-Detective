@@ -31,10 +31,17 @@ Match these settings in [wrangler.jsonc](../wrangler.jsonc).
 | `vars.FIREBASE_PROJECT_ID` | The same project as `VITE_FIREBASE_PROJECT_ID`. |
 | `vars.CORS_ALLOWED_ORIGINS` | Comma-separated exact origins for both Pages sites. Include `https://tdcase.pages.dev` for the short URL. Use an exact origin such as `https://james-chenyuhang987.github.io` without a path or trailing slash. |
 | `d1_databases` | One binding named `DB` with a valid database ID and the [migrations directory](migrations/). |
+| `ratelimits` | The `GUEST_CREATION_LIMIT` binding limits new guest profiles per IP to six per minute at each Cloudflare location. Existing profiles can still resume. |
 
 The checked-in configuration points to the project's production resources. For an independent deployment, choose your own Worker name, Firebase project, D1 database and origins. If you change the database name, also update the D1 commands in [package.json](../package.json). Review the hostnames in the [OAuth check](../scripts/check-oauth.mjs) and the [production workflow](../.github/workflows/deploy-pages.yml).
 
-The Worker accepts same-origin requests and HTTP requests from `localhost` and `127.0.0.1` during development. The [release validator](../scripts/release-config.mjs) still requires a nonempty list of allowed origins. Cross-origin clients send the Firebase ID token with each protected request.
+The Worker accepts same-origin requests and HTTP requests from `localhost` and `127.0.0.1` during development. The [release validator](../scripts/release-config.mjs) still requires a nonempty list of allowed origins. Signed-in players send a Firebase ID token with each protected request.
+
+### Embedded guest play
+
+The embedded player offers guest play without an OAuth popup. The [guest service](worker/guest.js) uses the existing D1 `sessions` table. A POST to `/api/guest/session` creates a new owner under the reserved `guest:` prefix. The browser keeps an opaque key in site storage. D1 stores its hash. Returning with the key renews access for 30 days. Expiry ends access and does not delete the stored data.
+
+Only guest renewal, `playerProfile` and `playerRun` accept guest keys. The same server rules and save limits apply. Account authentication and linking still require Firebase. Guest saves cannot be merged with account saves. Run `node --test tests/guestSession.test.js` to exercise isolation and expiry with an in-memory database.
 
 ### 2. Enable Google and GitHub
 

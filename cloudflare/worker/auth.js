@@ -147,7 +147,8 @@ function firebaseProviders(claims) {
 
 function validateClaims(payload, projectId, nowSeconds = Math.floor(Date.now() / 1000)) {
   if (!payload || typeof payload !== 'object') throw authError('INVALID_FIREBASE_TOKEN');
-  if (!payload.sub || typeof payload.sub !== 'string' || payload.sub.length > 128) throw authError('INVALID_FIREBASE_TOKEN');
+  if (!payload.sub || typeof payload.sub !== 'string' || payload.sub.length > 128
+    || payload.sub.startsWith('guest:')) throw authError('INVALID_FIREBASE_TOKEN');
   if (!Number.isInteger(payload.iat) || payload.iat <= 0 || payload.iat > nowSeconds + CLOCK_TOLERANCE_SECONDS) {
     throw authError('INVALID_FIREBASE_TOKEN');
   }
@@ -420,6 +421,8 @@ export async function logoutFirebase() {
     headers: { 'Cache-Control': 'no-store' },
   });
 }
+
+export { extractBearer };
 
 export const authInternals = Object.freeze({
   extractBearer,

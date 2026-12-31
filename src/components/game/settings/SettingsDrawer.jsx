@@ -40,6 +40,7 @@ const TX = {
     sync: '云端同步', syncOk: 'Firebase 身份已连接 Cloudflare D1', syncWorking: '正在同步', syncPending: '项改动等待同步', syncReadonly: '另一设备已接管，当前为只读', syncStorage: '本地存储不可用，修改已暂停', syncRecovery: '档案需要恢复，修改已暂停', syncError: '云端同步失败', logout: '退出登录', logoutDesc: '结束当前 Firebase 会话并返回登录页', logoutBtn: '退出',
     authOk: '登录方式已更新', authFailed: '账户操作未完成，请稍后重试', authRecent: '请重新登录确认身份', authLast: '至少需要保留一种登录方式', authConflict: '这个账号已绑定其他档案',
     authRate: '操作过于频繁，请稍后再试', authCredential: '请使用当前账号重新授权', authProfileConflict: '这个账号已关联其他身份档案', authNetwork: '认证服务暂时不可用，请重试',
+    guest: '游客档案', guestSync: '游客进度已保存', guestExit: '返回入口', guestInfo: '在当前浏览器和平台可继续游玩，进度与账号分开保存。请在 30 天内回来续玩。',
     authCancelled: '已取消授权', authPopup: '请允许登录弹窗，或在独立标签页打开游戏后重试。',
     confirmClear: '确认清除本机偏好和现场缓存？云端档案不会变化。',
     confirmReset: '确认将设置恢复为默认值？',
@@ -75,6 +76,7 @@ const TX = {
     sync: 'Cloud sync', syncOk: 'Firebase identity connected to Cloudflare D1', syncWorking: 'Syncing', syncPending: 'changes waiting to sync', syncReadonly: 'Another device took over; this device is read-only', syncStorage: 'Local storage is unavailable; changes are paused', syncRecovery: 'Profile recovery is required; changes are paused', syncError: 'Cloud sync failed', logout: 'Sign out', logoutDesc: 'End the Firebase session and return to sign in', logoutBtn: 'SIGN OUT',
     authOk: 'Sign-in methods updated', authFailed: 'Account operation did not complete. Please retry.', authRecent: 'Sign in again to confirm your identity.', authLast: 'Keep at least one sign-in method.', authConflict: 'This account is already linked to another profile.',
     authRate: 'Too many attempts. Wait and try again.', authCredential: 'Confirm your identity with the current account.', authProfileConflict: 'Another profile uses this account.', authNetwork: 'Authentication is temporarily unavailable. Try again.',
+    guest: 'Guest profile', guestSync: 'Guest progress saved', guestExit: 'Back to sign-in', guestInfo: 'Your guest save is separate from account saves. Return here in the same browser within 30 days to keep it.',
     authCancelled: 'Authorization cancelled.', authPopup: 'Allow sign-in popups or open the game in a separate tab and try again.',
     confirmClear: 'Clear local preferences and run cache? Cloud progress is preserved.',
     confirmReset: 'Restore settings to defaults?',
@@ -89,7 +91,7 @@ const TX = {
 
 export default function SettingsDrawer({ onClose }) {
   const { lang, setLang } = useLang();
-  const { user, providers, updateProvider, logout } = useAuth();
+  const { user, providers, updateProvider, logout, isGuest } = useAuth();
   const { settings, setSetting, resetSettings } = useSettings();
   const { profile, account, pendingCount, syncStatus } = useProfile();
   const skin = {
@@ -117,7 +119,7 @@ export default function SettingsDrawer({ onClose }) {
   const previousFocusRef = useRef(null);
   const toastTimerRef = useRef(null);
   const syncLabel = {
-    online: tx.syncOk,
+    online: isGuest ? tx.guestSync : tx.syncOk,
     syncing: tx.syncWorking,
     pending: `${pendingCount} ${tx.syncPending}`,
     readonly: tx.syncReadonly,
@@ -333,9 +335,9 @@ export default function SettingsDrawer({ onClose }) {
               {section === 'account' && <section className="df-stack">
                 <div style={{ padding: '10px 12px', borderRadius: 9, border: `1px solid ${skin.border}`, background: skin.panel }}>
                   <div style={{ fontSize: 14, color: skin.text, fontWeight: 700 }}>{tx.identity}</div>
-                  <div style={{ fontSize: 13, color: skin.subText, marginTop: 4 }}>{user?.email || user?.full_name || account?.full_name || '—'}</div>
+                  <div style={{ fontSize: 13, color: skin.subText, marginTop: 4 }}>{isGuest ? tx.guest : user?.email || user?.full_name || account?.full_name || '—'}</div>
                 </div>
-                <div style={{ padding: '10px 12px', borderRadius: 9, border: `1px solid ${skin.border}`, background: skin.panel }}>
+                {!isGuest && <div style={{ padding: '10px 12px', borderRadius: 9, border: `1px solid ${skin.border}`, background: skin.panel }}>
                   <div style={{ fontSize: 14, color: skin.text, fontWeight: 700 }}>{tx.providers}</div>
                   <div style={{ display: 'grid', gap: 8, marginTop: 9 }}>
                     {GAME_PROVIDERS.map(id => {
@@ -361,12 +363,12 @@ export default function SettingsDrawer({ onClose }) {
                       );
                     })}
                   </div>
-                </div>
+                </div>}
                 <div style={{ padding: '10px 12px', borderRadius: 9, border: `1px solid ${skin.border}`, background: skin.panel }}>
                   <div style={{ fontSize: 14, color: skin.text, fontWeight: 700 }}>{tx.sync}</div>
                   <div style={{ fontSize: 13, color: syncColor, marginTop: 4 }}><Icon name="signal" size={14} /> {syncLabel}</div>
                 </div>
-                <ActionRow danger label={tx.logout} desc={tx.logoutDesc} btnLabel={tx.logoutBtn} onClick={() => void runAccountAction(logout)} />
+                <ActionRow danger label={isGuest ? tx.guest : tx.logout} desc={isGuest ? tx.guestInfo : tx.logoutDesc} btnLabel={isGuest ? tx.guestExit : tx.logoutBtn} onClick={() => void runAccountAction(logout)} />
               </section>}
               <div className="df-line">
                 <button className="df-btn" title={tx.resetSetDesc} onClick={() => setConfirm({ text: tx.confirmReset, run: () => { resetSettings(); notify(tx.okReset, 'success'); } })}>{tx.resetSetBtn}</button>

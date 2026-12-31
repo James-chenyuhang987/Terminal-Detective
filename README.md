@@ -23,7 +23,9 @@ Open the letter on the desk, browse the scene photos or study the map on the evi
 
 </details>
 
-Sign in with **Google** or **GitHub** to take a case and save your progress. All three sites share the same cloud saves. Sign in with the same account on the new site. Unsubmitted drafts and pending requests stay in the original browser and site. Confirm any pending action there before switching.
+On [PixelPunk](https://pixelpunk.studio/library/tdcase-af529154), choose **Play as guest** to investigate inside the page. **Resume guest game** opens your separate guest profile. Return on the same site and browser within 30 days to renew access. Clearing site data removes the key to that profile. Guest progress does not transfer to a signed-in account.
+
+Sign in with **Google** or **GitHub** to share your account saves across the three sites. If an embedded player blocks sign-in, use **Alternative game link** to open the game in a separate tab. Unsubmitted drafts and pending requests stay in the original browser and site. Confirm any pending action there before switching.
 
 ## How to investigate
 

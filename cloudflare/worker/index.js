@@ -1,8 +1,10 @@
 import {
   authConfig,
+  extractBearer,
   logoutFirebase,
   readFirebaseSession,
 } from './auth.js';
+import { createGuest, readGuest } from './guest.js';
 import {
   handleCurrentUser,
   handleProfileFunction,
@@ -126,7 +128,22 @@ function withPageHeaders(response, request) {
   });
 }
 
+// Only the game commands accept guest credentials. Account endpoints and
+// Firebase sessions still require a verified, supported provider.
+function readGameSession(request, env) {
+  const token = extractBearer(request);
+  return token.startsWith('tdg_') ? readGuest(token, env) : readFirebaseSession(request, env);
+}
+
 async function handleNativeAuth(request, env, url) {
+  if (url.pathname === '/api/guest/session') {
+    if (request.method !== 'POST') return methodNotAllowed('POST');
+    if (!requestedOrigin(request, env)) return errorResponse('CORS_ORIGIN_DENIED', 403);
+    if (request.headers.get('content-type') !== 'application/json') return errorResponse('INVALID_CONTENT_TYPE', 415);
+    if (!request.headers.has('authorization')) return json(await createGuest(request, env), 201);
+    const session = await readGuest(extractBearer(request), env, true);
+    return session ? json({ user: session.user }) : errorResponse('GUEST_EXPIRED', 401);
+  }
   if (url.pathname === '/api/auth/config') {
     return request.method === 'GET' ? json(await authConfig(env)) : methodNotAllowed('GET');
   }
@@ -189,12 +206,12 @@ async function routeRequest(request, env) {
     }
     if (url.pathname === runPath) {
       if (request.method !== 'POST') return methodNotAllowed('POST');
-      const session = await readFirebaseSession(request, env);
+      const session = await readGameSession(request, env);
       return session ? handleRunFunction(request, env, session) : errorResponse('UNAUTHENTICATED', 401);
     }
     if (url.pathname === profilePath) {
       if (request.method !== 'POST') return methodNotAllowed('POST');
-      const session = await readFirebaseSession(request, env);
+      const session = await readGameSession(request, env);
       return session
         ? handleProfileFunction(request, env, session)
         : errorResponse('UNAUTHENTICATED', 401);

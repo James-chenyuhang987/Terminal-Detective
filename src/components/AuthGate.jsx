@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/lib/AuthContext';
 import { AUTH_FEEDBACK_CODES } from '@/lib/authErrors';
+import { appParams } from '@/lib/app-params';
+import { hasGuestSave, openGuestSession } from '@/lib/guestSession';
 import { useLang } from '@/lib/lang.jsx';
 import Icon from '@/components/ui/Icon';
 import SlicedTitle from '@/components/ui/SlicedTitle';
@@ -11,6 +13,11 @@ const COPY = {
   zh: {
     title: '侦探身份终端',
     subtitle: '登录后，继续你的调查。',
+    embeddedTitle: '终端神探', playHere: '直接在当前页开始调查',
+    guest: '以游客身份游玩', resume: '继续游客档案', cloud: '登录已有账号', backup: '备用游戏网址',
+    guestInfo: '游客进度与账号存档分开。请在 30 天内用同一浏览器回到这里续玩。清除网站数据后无法找回。',
+    guest_expired: '游客凭据已失效。再次点击可新建游客档案。', guest_retry: '另一窗口已创建游客档案，请重试。',
+    opening: '正在打开游客档案…',
     google: '使用 Google 登录', github: '使用 GitHub 登录',
     accountHint: '要找回已有档案，请使用上次登录的账号。',
     working: '请在授权窗口中完成登录…', checking: '正在连接云端档案…',
@@ -40,6 +47,11 @@ const COPY = {
   en: {
     title: 'Detective Sign-In',
     subtitle: 'Sign in to continue your investigation.',
+    embeddedTitle: 'Terminal Detective', playHere: 'Start your investigation right here.',
+    guest: 'Play as guest', resume: 'Resume guest game', cloud: 'Sign in to your account', backup: 'Alternative game link',
+    guestInfo: 'Guest saves are separate from account saves. Return here in the same browser within 30 days to keep playing. Clearing site data removes access.',
+    guest_expired: 'Guest access has expired. Click again to start a new guest game.', guest_retry: 'Another tab created a guest save. Try again.',
+    opening: 'Opening your guest profile…',
     google: 'Sign in with Google', github: 'Sign in with GitHub',
     accountHint: 'To resume a case, use the same account as last time.',
     working: 'Finish signing in in the popup…', checking: 'Connecting to your cloud profile…',
@@ -110,10 +122,18 @@ export default function AuthGate() {
   const text = COPY[lang] || COPY.zh;
   const [busy, setBusy] = useState('');
   const [feedback, setFeedback] = useState('');
+  const [showAccount, setShowAccount] = useState(!auth.isEmbedded);
+  const [showBackup, setShowBackup] = useState(false);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+  const guestMode = auth.isEmbedded && !showAccount;
   const [cooldowns, setCooldowns] = useState(auth.cooldownRemaining);
   const coolingDown = Boolean(cooldowns.google || cooldowns.github);
   const ready = auth.firebaseConfigured && auth.authBackendReady;
-  const error = !auth.firebaseConfigured ? AUTH_FEEDBACK_CODES.CONFIG_MISSING
+  const error = guestMode ? feedback : !auth.firebaseConfigured ? AUTH_FEEDBACK_CODES.CONFIG_MISSING
     : feedback || auth.authServiceError;
   const embeddedBlocked = auth.isEmbedded && error === AUTH_FEEDBACK_CODES.POPUP_BLOCKED;
   const retryable = auth.firebaseConfigured && [
@@ -144,11 +164,26 @@ export default function AuthGate() {
         {lang === 'zh' ? 'EN' : '中'}
       </button>
       <section className="auth-panel td-ui-card" aria-busy={Boolean(busy)}>
-        <div className="auth-orb" aria-hidden="true"><Icon name="fingerprint" size={30} /></div>
-        <p className="auth-eyebrow">TERMINAL DETECTIVE</p>
-        <SlicedTitle as="h1">{text.title}</SlicedTitle>
-        <p className="auth-subtitle">{text.subtitle}</p>
-        <div className="auth-actions">
+        <div className="auth-orb" aria-hidden="true"><Icon name={guestMode ? 'detective' : 'fingerprint'} size={30} /></div>
+        <p className="auth-eyebrow">{guestMode ? 'ROYAL DETECTIVE BUREAU' : 'TERMINAL DETECTIVE'}</p>
+        <SlicedTitle as="h1">{guestMode ? text.embeddedTitle : text.title}</SlicedTitle>
+        <p className="auth-subtitle">{guestMode ? text.playHere : text.subtitle}</p>
+        {auth.isEmbedded && (
+          <div className="auth-actions auth-embedded">
+            <button type="button" className="auth-provider auth-guest" disabled={Boolean(busy)}
+              onClick={() => void run('guest', async () => {
+                const session = await openGuestSession(appParams.serverUrl);
+                if (mounted.current) auth.enterGuest(session);
+              })}>
+              <Icon name="briefcase" size={19} /> {hasGuestSave() ? text.resume : text.guest}
+            </button>
+            <button type="button" className="auth-provider auth-cloud" disabled={Boolean(busy)}
+              aria-expanded={showAccount} onClick={() => { setShowAccount(!showAccount); setFeedback(''); }}>
+              <Icon name="user" size={18} /> {text.cloud}
+            </button>
+          </div>
+        )}
+        {showAccount && <div className="auth-actions">
           {[
             { id: 'google', logo: googleLogo, login: auth.loginWithGoogle },
             { id: 'github', logo: githubLogo, login: auth.loginWithGitHub },
@@ -160,18 +195,20 @@ export default function AuthGate() {
               {text[id]}{cooldowns[id] > 0 && <small>{cooldowns[id]}{text.retryLater}</small>}
             </button>
           ))}
-        </div>
+        </div>}
         {error && !busy && !embeddedBlocked && (
           <div className={`auth-feedback ${error.endsWith('_cancelled') || error === AUTH_FEEDBACK_CODES.PROVIDER_NOT_ALLOWED ? 'info' : ''}`} role="alert">
             {text[error] || text.unknown}
-            {retryable && <button type="button" onClick={() => void run('retry', auth.retryAuthBackend)}>{text.retry}</button>}
+            {retryable && !guestMode && <button type="button" onClick={() => void run('retry', auth.retryAuthBackend)}>{text.retry}</button>}
           </div>
         )}
-        {(busy || (!ready && !error)) && <p className="auth-working" role="status">
-          {busy && busy !== 'retry' ? text.working : text.checking}
+        {(busy || (!guestMode && !ready && !error)) && <p className="auth-working" role="status">
+          {busy === 'guest' ? text.opening : busy && busy !== 'retry' ? text.working : text.checking}
         </p>}
-        {auth.isEmbedded && <EmbeddedSignInHelp text={text} blocked={embeddedBlocked} />}
-        <p className="auth-security"><Icon name="lock" size={14} /> {text.accountHint}</p>
+        {auth.isEmbedded && (showBackup || embeddedBlocked
+          ? <EmbeddedSignInHelp text={text} blocked={embeddedBlocked} />
+          : <button type="button" className="auth-backup" onClick={() => setShowBackup(true)}>{text.backup}</button>)}
+        <p className="auth-security"><Icon name="lock" size={14} /> {guestMode ? text.guestInfo : text.accountHint}</p>
       </section>
     </main>
   );

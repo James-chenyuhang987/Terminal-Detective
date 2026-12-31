@@ -21,6 +21,9 @@
 		"FIREBASE_PROJECT_ID": "terminal-detective-e1714",
 		"CORS_ALLOWED_ORIGINS": "https://james-chenyuhang987.github.io,https://tdcase.pages.dev"
 	},
+	"ratelimits": [
+		{ "name": "GUEST_CREATION_LIMIT", "namespace_id": "473210", "simple": { "limit": 6, "period": 60 } }
+	],
 	"d1_databases": [
 		{
 			"binding": "DB",

@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { AuthProvider, useAuth } from '@/lib/AuthContext';
+import { GameAuthProvider, useAuth } from '@/lib/AuthContext';
 import { LangProvider } from '@/lib/lang.jsx';
 import { SettingsProvider } from '@/lib/settings.jsx';
 import AuthGate from '@/components/AuthGate';
@@ -47,12 +47,12 @@ function App() {
             : preview === 'landing' ? <Suspense fallback={<AppLoading />}><LandingPreview /></Suspense> : (
             <>
               <GlobalClickEffects />
-              <AuthProvider>
+              <GameAuthProvider>
                 <AuthNotice />
                 <Suspense fallback={<AppLoading />}>
                   <AuthenticatedApp />
                 </Suspense>
-              </AuthProvider>
+              </GameAuthProvider>
             </>
           )}
         </SettingsProvider>

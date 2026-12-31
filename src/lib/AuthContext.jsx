@@ -143,7 +143,33 @@ function requireConfigured(auth) {
   return auth;
 }
 
-export function AuthProvider({ children }) {
+// Switching modes unmounts the Firebase observers before the separate token
+// source is installed. Never share profiles or retry queues across owners.
+export function GameAuthProvider({ children }) {
+  const [session, setSession] = useState(null);
+  if (!session) return (
+    <AuthProvider enterGuest={isEmbedded ? setSession : null}>{children}</AuthProvider>
+  );
+  return (
+    <GuestProvider session={session} onExit={() => setSession(null)}>{children}</GuestProvider>
+  );
+}
+
+function GuestProvider({ children, session, onExit }) {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    setAuthTokenProvider(() => session.token);
+    setReady(true);
+    return () => setAuthTokenProvider(null);
+  }, [session]);
+  const value = {
+    user: session.user, isEmbedded: true, isGuest: true, isAuthenticated: true,
+    isLoadingAuth: false, authChecked: true, providers: [], logout: onExit,
+  };
+  return ready ? <AuthContext.Provider value={value}>{children}</AuthContext.Provider> : null;
+}
+
+export function AuthProvider({ children, enterGuest = null }) {
   const [firebaseUser, setFirebaseUser] = useState(null);
   const [user, setUser] = useState(null);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -508,6 +534,7 @@ export function AuthProvider({ children }) {
     user,
     firebaseUser,
     isEmbedded,
+    enterGuest,
     isAuthenticated,
     isLoadingAuth,
     authChecked,
@@ -525,7 +552,7 @@ export function AuthProvider({ children }) {
     retryAuthBackend,
     cooldownRemaining: getCooldownRemaining,
   }), [
-    authBackendReady, authChecked, authNotice, authServiceError, clearAuthNotice, firebaseUser,
+    authBackendReady, authChecked, authNotice, authServiceError, clearAuthNotice, enterGuest, firebaseUser,
     getCooldownRemaining, isAuthenticated, isLoadingAuth, login, logout, retryAuthBackend, updateProvider, user,
   ]);
 
