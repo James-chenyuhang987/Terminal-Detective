@@ -4,13 +4,6 @@
 
 ## 尚未发布
 
-### 2026-12-31
-
-- [PixelPunk 游戏页](https://pixelpunk.studio/library/tdcase-af529154)新增「以游客身份游玩」。点击后可在当前网页看信、登记探员、接案和读档，无需弹窗。已有账号登录仍可展开，独立网址收进备用入口。
-- [游客档案](cloudflare/worker/guest.js)与 Google、GitHub 账号分开保存，沿用服务端调查规则。首次进入时生成独立凭据，在同一浏览器和平台点击「继续游客档案」会续期 30 天。清除网站数据或凭据过期后无法找回，游客进度不会合并到账号。
-- 在 Chromium 按 PixelPunk 的窗口限制，以本地 Worker 逻辑和内存数据库验证中英文入口、375 像素宽布局、登记、进入《霓虹血迹》和刷新后从存档库恢复同一案件。新增游客隔离、限流、凭据过期和存储受限测试。1,462 项测试、类型检查、Lint、安全检查、生产构建、公开资源审计、Worker 试部署和双登录配置检查通过。
-- [开案存档回归测试](tests/profileProviderCommands.test.js)改为等待后台确认待处理的存档，避免测试机繁忙时提前断言。新增对重试次数的检查，继续验证断网重试不重复建档和扣费。
-
 ### 2026-12-30
 
 - 新增 9.8 秒的[英文游戏预告](art/promo/terminal-detective-preview.mp4)，用游戏中的雨夜取信动作、侦探步态、数据中心和现场照片串起「霓虹血迹」的案情，加入三维证据板、英文字幕和原创立体声配乐及音效。成片为 1920×1080、30 帧/秒的 H.264/AAC MP4，完整解码 294 帧，未检出黑屏或停帧。
@@ -81,6 +74,16 @@
 - 新增 `npm run auth:check`，发布前检查 Firebase 项目、授权域名、Google/GitHub 授权地址、客户端 ID 与 Firebase 官方回调。已通过本地 Cloudflare Worker、Firebase OAuth 配置、1,423 项测试、类型检查、Lint、安全扫描和 Cloudflare dry-run。
 - 修复本机桌面启动器打开游戏后提示「Firebase 尚未配置」的问题。启动地址改为 `http://localhost:5262/`，本地界面连接现有的云端登录和存档服务。缺少本地配置时，启动器会打开线上游戏。
 - 已验证启动器能新建和复用本地服务，退出时会关闭它新建的服务。浏览器中邮箱登录表单可用，GitHub 登录可到达授权页面，云端服务通过就绪检查。
+
+## 生产发布 · 2026-12-31 · `4f5ba12`
+
+[第 101 次部署](https://github.com/James-chenyuhang987/Terminal-Detective/actions/runs/52939217646)通过。[Worker 原站](https://terminal-detective-codex.terminal-detective.workers.dev/)、[Cloudflare Pages](https://tdcase.pages.dev/) 和 [GitHub Pages](https://james-chenyuhang987.github.io/Terminal-Detective/) 均已核对版本标记。三个入口包含同一份[游客功能](https://github.com/James-chenyuhang987/Terminal-Detective/commit/60c271a62a4ababe6c0c7085534de9b768f6d39c)。
+
+- [PixelPunk 游戏页](https://pixelpunk.studio/library/tdcase-af529154)新增「以游客身份游玩」。点击后可在当前网页看信、登记探员、接案和读档，无需弹窗。已有账号登录仍可展开，独立网址收进备用入口。
+- [游客档案](cloudflare/worker/guest.js)与 Google、GitHub 账号分开保存，沿用服务端调查规则。首次进入时生成独立凭据，在同一浏览器和平台点击「继续游客档案」会续期 30 天。清除网站数据或凭据过期后无法找回，游客进度不会合并到账号。
+- 在 Chromium 按 PixelPunk 的窗口限制，以本地 Worker 逻辑和内存数据库验证中英文入口、375 像素宽布局、登记、进入《霓虹血迹》和刷新后从存档库恢复同一案件。新增游客隔离、限流、凭据过期和存储受限测试。1,462 项测试、类型检查、Lint、安全检查、生产构建、公开资源审计、Worker 试部署和双登录配置检查通过。
+- [开案存档回归测试](tests/profileProviderCommands.test.js)改为等待后台确认待处理的存档，避免测试机繁忙时提前断言。新增对重试次数的检查，继续验证断网重试不重复建档和扣费。
+- 在与 PixelPunk 权限相同的 Chromium 游戏框中加载线上短网址，验证游客建档、登记、开案、刷新、读档、3D 现场加载及返回入口。全程保留同一标签页，游客设置不显示账号绑定。另核对 320 像素窄屏、横屏、存储禁用和网络中断提示。独立入口保留 Google、GitHub 登录。PixelPunk 要求先登录平台才能启动游戏。
 
 ## 生产发布 · 2026-12-31 · `9f4ed79`
 
