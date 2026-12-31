@@ -4,12 +4,6 @@
 
 ## 尚未发布
 
-### 2026-12-31
-
-- 修复 [PixelPunk](https://pixelpunk.studio/library/tdcase-af529154) 内嵌游戏拦截弹窗后，Google 登录跳到 403 的问题。Google 和 GitHub 登录、绑定及重新验证在弹窗被拦截时保留游戏页面。独立标签页仍可使用原有跳转登录。
-- [登录页](src/components/AuthGate.jsx)在内嵌窗口提供中英文提示、独立游戏链接和复制按钮。平台同时限制新窗口和剪贴板时，玩家可以手动复制网址，在新标签页登录并继续游戏。链接仅包含当前站点和游戏部署路径。
-- 在 Chromium 按 PixelPunk 的沙箱权限复现旧版 403，验证修复后两种登录方式均不再跳出游戏框，检查 375 像素宽布局、复制和手动复制提示。独立页面已分别打开 Google 和 GitHub 登录页，未提交个人账号。1,457 项测试、类型检查、Lint、安全检查、生产构建、公开资源审计及 Firebase 双登录配置检查通过。
-
 ### 2026-12-30
 
 - 新增 9.8 秒的[英文游戏预告](art/promo/terminal-detective-preview.mp4)，用游戏中的雨夜取信动作、侦探步态、数据中心和现场照片串起「霓虹血迹」的案情，加入三维证据板、英文字幕和原创立体声配乐及音效。成片为 1920×1080、30 帧/秒的 H.264/AAC MP4，完整解码 294 帧，未检出黑屏或停帧。
@@ -80,6 +74,15 @@
 - 新增 `npm run auth:check`，发布前检查 Firebase 项目、授权域名、Google/GitHub 授权地址、客户端 ID 与 Firebase 官方回调。已通过本地 Cloudflare Worker、Firebase OAuth 配置、1,423 项测试、类型检查、Lint、安全扫描和 Cloudflare dry-run。
 - 修复本机桌面启动器打开游戏后提示「Firebase 尚未配置」的问题。启动地址改为 `http://localhost:5262/`，本地界面连接现有的云端登录和存档服务。缺少本地配置时，启动器会打开线上游戏。
 - 已验证启动器能新建和复用本地服务，退出时会关闭它新建的服务。浏览器中邮箱登录表单可用，GitHub 登录可到达授权页面，云端服务通过就绪检查。
+
+## 生产发布 · 2026-12-31 · `9f4ed79`
+
+[第 99 次部署](https://github.com/James-chenyuhang987/Terminal-Detective/actions/runs/52932718489)通过。[Worker 原站](https://terminal-detective-codex.terminal-detective.workers.dev/)、[Cloudflare Pages](https://tdcase.pages.dev/) 和 [GitHub Pages](https://james-chenyuhang987.github.io/Terminal-Detective/) 均已核对版本标记，并从三个独立入口打开两种授权页。
+
+- 修复 [PixelPunk](https://pixelpunk.studio/library/tdcase-af529154) 内嵌游戏拦截弹窗后，Google 登录跳到 403 的问题。Google 和 GitHub 登录、绑定及重新验证在弹窗被拦截时保留游戏页面。独立标签页仍可使用原有跳转登录。
+- [登录页](src/components/AuthGate.jsx)在内嵌窗口提供中英文提示、独立游戏链接和复制按钮。平台同时限制新窗口和剪贴板时，玩家可以手动复制网址，在新标签页登录并继续游戏。链接仅包含当前站点和游戏部署路径。
+- 在 Chromium 按 PixelPunk 的沙箱权限复现旧版 403，验证修复后两种登录方式均不再跳出游戏框，检查 375 像素宽布局、复制和手动复制提示。独立页面已分别打开 Google 和 GitHub 登录页，未提交个人账号。1,457 项测试、类型检查、Lint、安全检查、生产构建、公开资源审计及 Firebase 双登录配置检查通过。
+- 线上复测两个 Pages 站点在相同沙箱限制下均保留登录界面，复制地址分别指向站点根目录和 `/Terminal-Detective/`。另用隔离的模拟身份及档案服务验证 Google 和 GitHub 在独立页面、允许弹窗的内嵌页面均能进入游戏首页并打开存档库。
 
 ## 生产发布 · 2026-12-22 · `a8de812`
 
