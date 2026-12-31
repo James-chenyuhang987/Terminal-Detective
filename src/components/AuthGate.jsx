@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/lib/AuthContext';
 import { AUTH_FEEDBACK_CODES } from '@/lib/authErrors';
 import { useLang } from '@/lib/lang.jsx';
@@ -27,6 +27,10 @@ const COPY = {
     github_cancelled: '已取消 GitHub 授权。', google_cancelled: '已取消 Google 授权。',
     account_exists: '这个账号已有其他登录方式。请先用原账号登录，再到设置中绑定另一种方式。',
     popup_blocked: '请允许本站打开登录弹窗，然后重试。',
+    embeddedHint: '如果登录窗口没有打开，请在新标签页打开下方网址，登录后在那里继续游戏。',
+    embeddedBlocked: '当前页面拦截了登录窗口。请复制下方网址，在新标签页登录并继续游戏。',
+    copyUrl: '复制游戏网址', copied: '网址已复制，请粘贴到新标签页的地址栏。',
+    manualCopy: '请手动复制上方网址，粘贴到新标签页的地址栏。',
     redirect_incomplete: '浏览器未能恢复授权。请允许本站打开弹窗后重新登录。',
     network: '网络连接中断或登录服务暂时不可用，请重试。',
     profile_conflict: '该账号关联了另一份档案。请使用原账号登录或联系管理员。',
@@ -52,6 +56,10 @@ const COPY = {
     github_cancelled: 'GitHub sign-in cancelled.', google_cancelled: 'Google sign-in cancelled.',
     account_exists: 'Sign in with the original account, then link the other provider in Settings.',
     popup_blocked: 'Allow sign-in popups for this site and try again.',
+    embeddedHint: 'If the sign-in window doesn’t open, use this link to sign in and play in a new tab.',
+    embeddedBlocked: 'This page blocked the sign-in window. Copy the link below to sign in and play in a new tab.',
+    copyUrl: 'Copy game link', copied: 'Link copied. Paste it into the address bar of a new tab.',
+    manualCopy: 'Copy the link above manually and paste it into the address bar of a new tab.',
     redirect_incomplete: 'Your browser could not restore sign-in. Allow popups for this site and try again.',
     network: 'The network or sign-in service is unavailable. Please try again.',
     profile_conflict: 'Another profile uses this account. Try the original account or contact support.',
@@ -59,6 +67,42 @@ const COPY = {
     unknown: 'Sign-in did not finish. Please try again.',
   },
 };
+
+function EmbeddedSignInHelp({ text, blocked }) {
+  const link = useRef(null);
+  const [status, setStatus] = useState('');
+  // Use the deployed game root, never the embedding site or callback parameters.
+  const gameUrl = new URL(import.meta.env.BASE_URL, window.location.origin).href;
+
+  const copyUrl = async () => {
+    try {
+      await navigator.clipboard.writeText(gameUrl);
+      setStatus('copied');
+    } catch {
+      // Some hosts deny clipboard-write as well as popups. Keep the URL
+      // selected for manual copying if the browser also blocks a normal copy.
+      if (!link.current) return;
+      let copied = false;
+      try {
+        const selection = window.getSelection();
+        selection?.selectAllChildren(link.current);
+        copied = selection?.toString() === gameUrl && document.execCommand?.('copy');
+      } catch { /* The visible link can still be copied manually. */ }
+      setStatus(copied ? 'copied' : 'manualCopy');
+    }
+  };
+
+  return (
+    <div className="auth-standalone">
+      <p role={blocked ? 'alert' : undefined}>{blocked ? text.embeddedBlocked : text.embeddedHint}</p>
+      <a ref={link} href={gameUrl} target="_blank" rel="noopener noreferrer">{gameUrl}</a>
+      <button type="button" onClick={copyUrl}>
+        <Icon name="clipboard" size={16} /> {text.copyUrl}
+      </button>
+      {status && <p role="status">{text[status]}</p>}
+    </div>
+  );
+}
 
 export default function AuthGate() {
   const auth = useAuth();
@@ -71,6 +115,7 @@ export default function AuthGate() {
   const ready = auth.firebaseConfigured && auth.authBackendReady;
   const error = !auth.firebaseConfigured ? AUTH_FEEDBACK_CODES.CONFIG_MISSING
     : feedback || auth.authServiceError;
+  const embeddedBlocked = auth.isEmbedded && error === AUTH_FEEDBACK_CODES.POPUP_BLOCKED;
   const retryable = auth.firebaseConfigured && [
     AUTH_FEEDBACK_CODES.BACKEND_NOT_READY,
     AUTH_FEEDBACK_CODES.BACKEND_MISMATCH,
@@ -116,7 +161,7 @@ export default function AuthGate() {
             </button>
           ))}
         </div>
-        {error && !busy && (
+        {error && !busy && !embeddedBlocked && (
           <div className={`auth-feedback ${error.endsWith('_cancelled') || error === AUTH_FEEDBACK_CODES.PROVIDER_NOT_ALLOWED ? 'info' : ''}`} role="alert">
             {text[error] || text.unknown}
             {retryable && <button type="button" onClick={() => void run('retry', auth.retryAuthBackend)}>{text.retry}</button>}
@@ -125,6 +170,7 @@ export default function AuthGate() {
         {(busy || (!ready && !error)) && <p className="auth-working" role="status">
           {busy && busy !== 'retry' ? text.working : text.checking}
         </p>}
+        {auth.isEmbedded && <EmbeddedSignInHelp text={text} blocked={embeddedBlocked} />}
         <p className="auth-security"><Icon name="lock" size={14} /> {text.accountHint}</p>
       </section>
     </main>

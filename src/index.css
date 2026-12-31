@@ -1700,6 +1700,18 @@ body { background: var(--td-ink); color: var(--td-paper); }
 .auth-feedback { padding: 10px 12px; border-radius: 8px; color: #efb0a7; background: #c77c7815; }
 .auth-feedback.info { background: #709f9a12; color: #b7d5ce; }
 .auth-feedback button { display: block; min-height: 44px; margin: 4px auto 0; padding: 0 12px; color: var(--td-paper); text-decoration: underline; }
+.auth-standalone {
+  display: grid; justify-items: center; gap: 8px; margin-top: 18px; padding: 14px;
+  color: #c7d6d5; font: 400 14px/1.5 system-ui, sans-serif; background: #07152199; border-radius: 8px;
+}
+.auth-standalone p { margin: 0; }
+.auth-standalone [role="alert"] { color: #efc791; }
+.auth-standalone a { color: var(--td-paper); text-decoration: underline; overflow-wrap: anywhere; user-select: all; }
+.auth-standalone button {
+  display: flex; gap: 6px; align-items: center; min-height: 44px; padding: 0 14px;
+  color: var(--td-brass); border: 1px solid #c5a66f77; border-radius: 6px;
+}
+.auth-standalone :focus-visible { outline: 2px solid var(--td-brass); outline-offset: 3px; }
 .auth-security { border-top: 1px solid #ffffff19; padding-top: 17px; margin-top: 26px; font-size: 13px; }
 .auth-security > .td-icon { color: var(--td-brass); margin-right: 4px; }
 

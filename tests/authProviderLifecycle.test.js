@@ -5,7 +5,8 @@ import { compileFunction } from 'node:vm';
 import ts from 'typescript';
 import * as providers from '../src/lib/authProviders.js';
 import * as authErrors from '../src/lib/authErrors.js';
-import { createSessionBootstrap } from '../src/lib/authSession.js';
+import { createSessionBootstrap, isRecentAuthTime } from '../src/lib/authSession.js';
+import { AUTH_THROTTLE_ACTIONS } from '../src/lib/authThrottle.js';
 
 const source = readFileSync(new URL('../src/lib/AuthContext.jsx', import.meta.url), 'utf8');
 const tree = ts.createSourceFile('AuthContext.jsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JSX);
@@ -31,7 +32,8 @@ const user = uid => ({ uid, emailVerified: true, email: `${uid}@example.com`, ge
   async getIdTokenResult(force) { return { token: await this.getIdToken(force), signInProvider: this.provider || 'google.com' }; },
 });
 
-function harness({ readiness = async () => true, session = async token => ({ authenticated: true, user: { id: token } }), redirect = async () => null } = {}) {
+function harness({ readiness = async () => true, session = async token => ({ authenticated: true, user: { id: token } }),
+  redirect = async () => null, embedded = false, oauth = {} } = {}) {
   let cursor = 0; let dirty = true; let value; let observer; let online;
   const slots = []; const effects = []; const sessionCalls = [];
   const auth = { currentUser: null };
@@ -70,7 +72,10 @@ function harness({ readiness = async () => true, session = async token => ({ aut
       sessionCalls.push(token);
       return session(token);
     }, { transientRetries: 0 }),
-    window: { setInterval: callback => { online = callback; return 1; }, clearInterval: () => {}, addEventListener: () => {}, removeEventListener: () => {} },
+    window: { self: auth, top: embedded ? {} : auth, setInterval: callback => { online = callback; return 1; },
+      clearInterval: () => {}, addEventListener: () => {}, removeEventListener: () => {} },
+    AUTH_THROTTLE_ACTIONS, isRecentAuthTime, authThrottleRemaining: () => 0, clearAuthThrottle: () => {},
+    ...oauth,
   };
   const Provider = compileFunction(`${code}\nreturn AuthProvider;`, Object.keys(bindings))(...Object.values(bindings));
   const render = () => {
@@ -88,6 +93,74 @@ function harness({ readiness = async () => true, session = async token => ({ aut
     unmount() { slots.forEach(slot => slot?.cleanup?.()); },
   };
 }
+
+function popupFixture(popup) {
+  const redirects = [];
+  const markers = [];
+  class Provider { setCustomParameters() {} addScope() {} }
+  const redirect = async (_target, provider) => { redirects.push(provider.providerId); };
+  const oauth = {
+    GoogleAuthProvider: class extends Provider { providerId = 'google.com'; },
+    GithubAuthProvider: class extends Provider { providerId = 'github.com'; },
+    sessionStorage: { getItem: () => null, removeItem() {}, setItem: (_key, value) => markers.push(value) },
+    signInWithPopup: popup, linkWithPopup: popup, reauthenticateWithPopup: popup,
+    signInWithRedirect: redirect, linkWithRedirect: redirect, reauthenticateWithRedirect: redirect,
+  };
+  return { oauth, redirects, markers };
+}
+
+const blockedPopup = async () => { throw Object.assign(new Error('blocked'), { code: 'auth/popup-blocked' }); };
+
+test('blocked Google and GitHub popups only start redirect sign-in in a top-level tab', async () => {
+  for (const embedded of [true, false]) {
+    const { oauth, redirects, markers } = popupFixture(blockedPopup);
+    const app = harness({ embedded, oauth });
+    await app.flush();
+    await app.emit(null);
+    assert.equal(app.value.isEmbedded, embedded);
+    for (const login of [app.value.loginWithGoogle, app.value.loginWithGitHub]) {
+      if (embedded) await assert.rejects(login(), { feedbackCode: 'popup_blocked' });
+      else assert.equal(await login(), null);
+    }
+    assert.deepEqual(redirects, embedded ? [] : ['google.com', 'github.com']);
+    assert.deepEqual(markers, embedded ? [] : ['google.com-login', 'github.com-login']);
+    assert.equal(renderedAuthRoute(app.value), 'sign-in');
+    assert.deepEqual(app.sessionCalls, []);
+    app.unmount();
+  }
+});
+
+test('an embedded game can still use a permitted popup and authenticate via the token observer', async () => {
+  const owner = user('owner');
+  const { oauth, redirects, markers } = popupFixture(async () => ({ user: owner }));
+  const app = harness({ embedded: true, oauth });
+  await app.flush();
+  assert.equal(await app.value.loginWithGoogle(), owner);
+  assert.deepEqual(app.sessionCalls, []);
+  await app.emit(owner);
+  assert.equal(renderedAuthRoute(app.value), 'profile-game-shell');
+  assert.deepEqual(app.sessionCalls, ['owner']);
+  assert.deepEqual(redirects, []);
+  assert.deepEqual(markers, []);
+  app.unmount();
+});
+
+test('blocked link and reauthentication popups keep an embedded game on the current profile', async () => {
+  const { oauth, redirects, markers } = popupFixture(blockedPopup);
+  const app = harness({ embedded: true, oauth });
+  await app.flush();
+  const owner = user('owner');
+  owner.providerData = [{ providerId: 'google.com' }];
+  await app.emit(owner);
+  for (const authTime of [new Date().toISOString(), new Date(0).toISOString()]) {
+    owner.getIdTokenResult = async () => ({ signInProvider: 'google.com', authTime });
+    await assert.rejects(app.value.updateProvider('github.com', true), { feedbackCode: 'popup_blocked' });
+  }
+  assert.deepEqual(redirects, []);
+  assert.deepEqual(markers, []);
+  assert.equal(renderedAuthRoute(app.value), 'profile-game-shell');
+  app.unmount();
+});
 
 test('a delayed readiness success or error cannot restore a signed-out Firebase user', async () => {
   for (const rejected of [false, true]) {

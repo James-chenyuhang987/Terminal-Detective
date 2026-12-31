@@ -29,6 +29,7 @@ import {
 import { requestAuthReadiness } from '@/lib/authReadiness';
 
 const AuthContext = createContext(null);
+const isEmbedded = typeof window !== 'undefined' && window.self !== window.top;
 const REDIRECT_ACTION_KEY = 'td_firebase_redirect_action';
 const AUTH_RECOVERY_POLL_MS = 20_000;
 const RECOVERABLE_AUTH_STATUSES = new Set([0, 408, 429, 500, 502, 503, 504]);
@@ -91,7 +92,9 @@ async function authorize(id, action, target, popup, redirect) {
     return await popup(target, provider);
   } catch (error) {
     const code = feedbackCodeFor(error, id);
-    if (code !== AUTH_FEEDBACK_CODES.POPUP_BLOCKED) throw feedbackError(code, error);
+    // Redirecting here would load the provider inside the game frame. Google
+    // rejects that navigation, leaving no way back to the game's sign-in UI.
+    if (code !== AUTH_FEEDBACK_CODES.POPUP_BLOCKED || isEmbedded) throw feedbackError(code, error);
     rememberRedirectAction(id + '-' + action);
     try {
       await redirect(target, provider);
@@ -504,6 +507,7 @@ export function AuthProvider({ children }) {
   const value = useMemo(() => ({
     user,
     firebaseUser,
+    isEmbedded,
     isAuthenticated,
     isLoadingAuth,
     authChecked,
